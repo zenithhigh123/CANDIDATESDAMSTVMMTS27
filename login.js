@@ -1,8 +1,10 @@
 /************************************************************
  * login.js - ZENITH NEET CBT
- * Candidate session isolation fix.
+ * Candidate session isolation + same-device re-login support.
  *
  * - Always show login form; do not auto-route using an old session.
+ * - Persist a browser-level deviceId in localStorage so same-browser
+ *   re-login/refresh can safely resume while other devices are blocked.
  * - Keep the currently signed-in candidate in sessionStorage
  *   (isolated per browser tab).
  * - Keep submitted/result data candidate + exam-window scoped
@@ -13,6 +15,8 @@
 
 const msgEl = document.getElementById('msg');
 const loginBtn = document.querySelector('.form > button');
+const DEVICE_ID_KEY = 'zenith_cbt_device_id';
+let isLoggingIn = false;
 
 function setMsg(message, ok = false) {
   if (!msgEl) return;
@@ -28,6 +32,35 @@ function safeParse(value) {
   }
 }
 
+function generateDeviceId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
+}
+
+function getOrCreateDeviceId() {
+  try {
+    let id = String(localStorage.getItem(DEVICE_ID_KEY) || '').trim();
+    if (!id) {
+      id = generateDeviceId();
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch (e) {
+    try {
+      let id = String(sessionStorage.getItem(DEVICE_ID_KEY) || '').trim();
+      if (!id) {
+        id = generateDeviceId();
+        sessionStorage.setItem(DEVICE_ID_KEY, id);
+      }
+      return id;
+    } catch (err) {
+      return generateDeviceId();
+    }
+  }
+}
+
 function togglePassword() {
   const field = document.getElementById('pwd');
 
@@ -38,7 +71,7 @@ function togglePassword() {
 
 function clearLegacyGlobalSessionKeys() {
   // Compatibility cleanup only.
-  // Do not clear candidate-scoped keys.
+  // Do not clear candidate-scoped keys or DEVICE_ID_KEY.
 
   [
     'neet_candidate',
@@ -51,7 +84,9 @@ function clearLegacyGlobalSessionKeys() {
     'candidateEmail',
     'neet_pending_submission'
   ].forEach(key => {
-    localStorage.removeItem(key);
+    try {
+      localStorage.removeItem(key);
+    } catch (e) {}
   });
 }
 
@@ -69,6 +104,8 @@ function startNewAttempt() {
 }
 
 async function login() {
+  if (isLoggingIn) return;
+
   const fullName = String(
     document.getElementById('fullName')?.value || ''
   ).trim();
@@ -103,6 +140,8 @@ async function login() {
     return;
   }
 
+  isLoggingIn = true;
+
   if (loginBtn) {
     loginBtn.disabled = true;
   }
@@ -110,8 +149,12 @@ async function login() {
   setMsg('Verifying candidate details...', true);
 
   try {
+    const deviceId = getOrCreateDeviceId();
+
     const response = await fetch(apiUrl, {
       method: 'POST',
+
+      redirect: 'follow',
 
       headers: {
         'Content-Type': 'text/plain;charset=utf-8'
@@ -123,7 +166,8 @@ async function login() {
         phone: phone,
         email: email,
         candidateId: candidateId,
-        password: password
+        password: password,
+        deviceId: deviceId
       }),
 
       cache: 'no-store'
@@ -140,6 +184,12 @@ async function login() {
     }
 
     if (!response.ok || data.ok === false || !data.token) {
+      if (data && data.message === 'Secure NEET CBT API running' && !data.token) {
+        throw new Error(
+          'Login request was redirected as GET. Check API_URL in config.js (must end with /exec and no trailing slash).'
+        );
+      }
+
       throw new Error(
         data.error || data.message || 'Login failed.'
       );
@@ -156,7 +206,7 @@ async function login() {
     }
 
     // Remove obsolete shared flags from the old implementation.
-    // Candidate-specific keys are intentionally retained.
+    // Candidate-specific keys and deviceId are intentionally retained.
 
     clearLegacyGlobalSessionKeys();
 
@@ -165,7 +215,8 @@ async function login() {
       candidateId: verifiedCandidateId,
       name: String(data.name || fullName),
       phone: String(data.phone || phone),
-      email: String(data.email || email)
+      email: String(data.email || email),
+      deviceId: deviceId
     };
 
     // sessionStorage is scoped to this browser tab,
@@ -189,6 +240,8 @@ async function login() {
         ? error.message
         : 'Login failed. Please try again.'
     );
+
+    isLoggingIn = false;
 
     if (loginBtn) {
       loginBtn.disabled = false;
