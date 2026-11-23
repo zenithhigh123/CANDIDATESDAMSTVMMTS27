@@ -618,7 +618,11 @@ function render() {
     if (q.image) {
       const img = document.createElement('img');
 
-      img.src = q.image;
+      const imagePath = String(q.image || '').trim();
+
+img.src = /^https?:\/\//i.test(imagePath)
+  ? imagePath
+  : '/' + imagePath.replace(/^\/+/, '');
       img.alt = 'Question image';
       img.title = 'Tap to zoom';
 
