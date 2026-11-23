@@ -1,0 +1,173 @@
+/* =========================================================
+   DAMS TRIVANDRUM — UNIFIED INDIGO-MAGENTA THEME & 3D PRESS UI
+   ========================================================= */
+:root {
+  --dams-indigo: #1b2852;
+  --dams-purple: #4a266a;
+  --dams-magenta: #8e2168;
+  --dams-accent: #a6246d;
+  --dams-gold: #d9a12b;
+  --dams-bg: linear-gradient(135deg, #ebe6f4 0%, #f5edf5 50%, #e7eaf5 100%);
+  --dams-header-grad: linear-gradient(90deg, #1b2852 0%, #3f2769 52%, #8e2168 100%);
+  --dams-btn-grad: linear-gradient(95deg, #273770 0%, #6b2570 55%, #a1226a 100%);
+  --dams-submit-grad: linear-gradient(95deg, #8b1e48 0%, #b52452 100%);
+  --dams-card-bg: rgba(255, 255, 255, 0.78);
+  --dams-border: rgba(88, 60, 128, 0.18);
+  --dams-text: #1c2440;
+  --dams-muted: #5d6480;
+}
+
+body {
+  background: var(--dams-bg) fixed !important;
+  color: var(--dams-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+/* Header / Topbar */
+.topbar, .header, .dams-header {
+  background: var(--dams-header-grad) !important;
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(27, 40, 82, 0.24);
+}
+
+/* Frosted Glass Cards */
+.card, .panel, .exam-card, .result-card {
+  background: var(--dams-card-bg) !important;
+  border: 1px solid var(--dams-border) !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 22px rgba(45, 32, 78, 0.07) !important;
+}
+
+/* =========================================================
+   TACTILE 3D BUTTON PRESS FEEL (ALL BUTTONS & LINKS)
+   ========================================================= */
+button,
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-top,
+.tab-btn,
+.btn-danger,
+.btn-success,
+a.btn-primary,
+a.btn-top {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.08s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.08s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.15s ease !important;
+}
+
+/* Primary Gradient Buttons (Next, Clear Response, Mark for Review, Logout, Login) */
+.btn-primary,
+.tab-btn.active {
+  background: var(--dams-btn-grad) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  box-shadow:
+    0 4px 0 #1f1745,
+    0 8px 16px rgba(110, 34, 108, 0.26) !important;
+}
+
+.btn-primary:hover:not(:disabled),
+.tab-btn.active:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 #1f1745,
+    0 10px 20px rgba(110, 34, 108, 0.32) !important;
+}
+
+/* Physical Push-Down Effect on Press */
+.btn-primary:active:not(:disabled),
+.tab-btn.active:active {
+  transform: translateY(3px) scale(0.985) !important;
+  box-shadow:
+    0 1px 0 #1f1745,
+    0 2px 6px rgba(110, 34, 108, 0.22) !important;
+  filter: brightness(0.95);
+}
+
+/* Secondary / Neutral Buttons (Back to Login, Inactive Tabs, Copy Link) */
+.btn-secondary,
+.tab-btn:not(.active) {
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: var(--dams-indigo) !important;
+  border: 1px solid rgba(74, 38, 106, 0.24) !important;
+  box-shadow:
+    0 3px 0 rgba(74, 38, 106, 0.18),
+    0 4px 10px rgba(27, 40, 82, 0.06) !important;
+}
+
+.btn-secondary:active:not(:disabled),
+.tab-btn:not(.active):active {
+  transform: translateY(2.5px) scale(0.985) !important;
+  box-shadow: 0 1px 0 rgba(74, 38, 106, 0.22) !important;
+  background: #efe8f6 !important;
+}
+
+/* Submit / Danger Buttons */
+.btn-danger,
+.btn-submit {
+  background: var(--dams-submit-grad) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 4px 0 #5b112e,
+    0 6px 14px rgba(160, 28, 76, 0.28) !important;
+}
+
+.btn-danger:active:not(:disabled),
+.btn-submit:active:not(:disabled) {
+  transform: translateY(3px) scale(0.985) !important;
+  box-shadow: 0 1px 0 #5b112e !important;
+}
+
+/* Topbar Buttons */
+.btn-top {
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.btn-top:active {
+  transform: translateY(2px) scale(0.97) !important;
+  box-shadow: none !important;
+}
+
+/* Option Cards & Question Palette Tiles Press Feel */
+.option-item,
+.q-num-btn,
+label.option {
+  transition: transform 0.08s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.option-item:active,
+.q-num-btn:active,
+label.option:active {
+  transform: scale(0.985);
+  background: rgba(142, 33, 104, 0.08) !important;
+}
+
+/* Ripple Wave Animation on Click / Tap */
+.dams-ripple {
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0);
+  background: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+  animation: damsRippleAnim 0.48s ease-out forwards;
+}
+
+.btn-secondary .dams-ripple,
+.tab-btn:not(.active) .dams-ripple {
+  background: rgba(142, 33, 104, 0.22);
+}
+
+@keyframes damsRippleAnim {
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
