@@ -1,5 +1,5 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -7,14 +7,13 @@
 </head>
 <body>
   <script>
-    // ✅ Prevent endless loops
-    const target = "/neet-cbt/login.html";
-    if (location.pathname !== "/neet-cbt/login.html") {
+    const target = "login.html?v=20261123a";
+    if (!location.pathname.endsWith("/login.html")) {
       location.replace(target);
     }
   </script>
 
   <p style="font-family:Arial">Opening login…</p>
-  <p><a href="/neet-cbt/login.html">Tap here if not redirected</a></p>
+  <p><a href="login.html?v=20261123a">Tap here if not redirected</a></p>
 </body>
 </html>
