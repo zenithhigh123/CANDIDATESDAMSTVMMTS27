@@ -14,7 +14,7 @@
 'use strict';
 
 const msgEl = document.getElementById('msg');
-const loginBtn = document.querySelector('.form > button');
+const loginBtn = document.getElementById('loginBtn') || document.querySelector('.form > button');
 const DEVICE_ID_KEY = 'zenith_cbt_device_id';
 let isLoggingIn = false;
 
@@ -103,6 +103,40 @@ function startNewAttempt() {
   location.replace('login.html?v=' + Date.now());
 }
 
+async function postLoginRequest(apiUrl, payload, timeoutMs = 25000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8'
+      },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      signal: ctrl.signal
+    });
+
+    const raw = await response.text();
+    const data = safeParse(raw);
+
+    if (!data || typeof data !== 'object') {
+      throw new Error('Invalid response from login server.');
+    }
+
+    return { response, data };
+  } catch (err) {
+    if (err && err.name === 'AbortError') {
+      throw new Error('Server took too long to respond. Please check your connection and try again.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function login() {
   if (isLoggingIn) return;
 
@@ -151,42 +185,28 @@ async function login() {
   try {
     const deviceId = getOrCreateDeviceId();
 
-    const response = await fetch(apiUrl, {
-      method: 'POST',
+    const payload = {
+      action: 'login',
+      name: fullName,
+      phone: phone,
+      email: email,
+      candidateId: candidateId,
+      password: password,
+      deviceId: deviceId
+    };
 
-      redirect: 'follow',
+    let { response, data } = await postLoginRequest(apiUrl, payload);
 
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
-
-      body: JSON.stringify({
-        action: 'login',
-        name: fullName,
-        phone: phone,
-        email: email,
-        candidateId: candidateId,
-        password: password,
-        deviceId: deviceId
-      }),
-
-      cache: 'no-store'
-    });
-
-    const raw = await response.text();
-
-    let data;
-
-    try {
-      data = JSON.parse(raw);
-    } catch (e) {
-      throw new Error('Invalid response from login server.');
+    // Retry once if a transient redirect returned the GET health-check payload.
+    if (response.ok && data && data.message === 'Secure NEET CBT API running' && !data.token) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      ({ response, data } = await postLoginRequest(apiUrl, payload));
     }
 
     if (!response.ok || data.ok === false || !data.token) {
       if (data && data.message === 'Secure NEET CBT API running' && !data.token) {
         throw new Error(
-          'Login request was redirected as GET. Check API_URL in config.js (must end with /exec and no trailing slash).'
+          'Login request was redirected as GET. Please check the deployed Apps Script URL in config.js.'
         );
       }
 
@@ -232,7 +252,7 @@ async function login() {
       true
     );
 
-    location.replace('instructions.html?v=20261110a');
+    location.replace('instructions.html?v=20261123a');
 
   } catch (error) {
     setMsg(
@@ -248,3 +268,13 @@ async function login() {
     }
   }
 }
+
+// Allow pressing Enter inside any login input to trigger login.
+document.querySelectorAll('.form input').forEach(input => {
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      login();
+    }
+  });
+});
