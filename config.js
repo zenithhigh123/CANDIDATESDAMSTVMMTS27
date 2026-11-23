@@ -1,4 +1,3 @@
-
 // ==============================
 // config.js - SECURE CBT
 // ==============================
@@ -83,4 +82,4 @@ window.getExamStatus = function(nowMs = Date.now()) {
 // CACHE VERSION
 // ==============================
 
-window.CACHE_VERSION = "20261108a";
+window.CACHE_VERSION = "20261123a";
