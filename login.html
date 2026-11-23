@@ -269,14 +269,21 @@
 
       transition:
         transform .18s ease,
-        box-shadow .18s ease;
+        box-shadow .18s ease,
+        opacity .18s ease;
     }
 
-    .form > button:hover {
+    .form > button:hover:not(:disabled) {
       transform: translateY(-1px);
 
       box-shadow:
         0 11px 22px rgba(13,49,85,.25);
+    }
+
+    .form > button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
     }
 
     #msg {
@@ -294,8 +301,7 @@
     /* Footer */
 
     .login-container::after {
-      content:
-        "Powered by ZENITH HIGH";
+      content: "Powered by ZENITH HIGH";
 
       display: block;
 
@@ -481,6 +487,7 @@
       </div>
 
       <button
+        id="loginBtn"
         type="button"
         onclick="login()"
       >
@@ -499,8 +506,8 @@
 
   <!-- Load config first, then login logic -->
 
-  <script src="config.js?v=20261108h"></script>
-  <script src="login.js?v=20261108h"></script>
+  <script src="config.js?v=20261123a"></script>
+  <script src="login.js?v=20261123a"></script>
 
 </body>
 </html>
