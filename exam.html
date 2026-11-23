@@ -1,93 +1,180 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1b2852" />
   <title>DAMS TRIVANDRUM - MOCK TEST SERIES - Exam</title>
 
-<style>
+  <style>
+    :root {
+      --dams-indigo: #1b2852;
+      --dams-purple: #4a266a;
+      --dams-magenta: #8e2168;
+      --dams-gold: #d9a12b;
+      --dams-bg: linear-gradient(135deg, #ebe5f4 0%, #f5ecf5 52%, #e6eaf6 100%);
+      --dams-header-grad: linear-gradient(90deg, #1b2852 0%, #3f2769 52%, #8e2168 100%);
+      --dams-subbar-grad: linear-gradient(90deg, #161d42 0%, #331f59 55%, #691a55 100%);
+      --dams-btn-grad: linear-gradient(95deg, #273770 0%, #6b2570 55%, #a1226a 100%);
+      --dams-submit-grad: linear-gradient(95deg, #8b1e48 0%, #c02350 100%);
+      --dams-card-bg: rgba(255, 255, 255, 0.78);
+      --dams-border: rgba(88, 60, 128, 0.18);
+      --dams-text: #1c2440;
+      --dams-muted: #5d6480;
+    }
+
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #ffffff;
-      color: #111;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--dams-bg) fixed;
+      color: var(--dams-text);
     }
 
+    /* Branded DAMS Banner matching theme */
+    .brand-banner {
+      background: var(--dams-header-grad);
+      color: #ffffff;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, .14);
+    }
+
+    .brand-logo-wrap {
+      background: rgba(255, 255, 255, .95);
+      border-radius: 7px;
+      padding: 3px 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+      flex-shrink: 0;
+    }
+
+    .brand-logo-wrap img {
+      height: 30px;
+      width: auto;
+      display: block;
+      object-fit: contain;
+    }
+
+    .brand-text-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: .05em;
+      line-height: 1.15;
+    }
+
+    .brand-text-sub {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      color: #e9d8f4;
+      margin-top: 2px;
+    }
+
+    /* Sticky Exam Status Bar */
     .topbar {
-      background: #003b66;
-      color: white;
-      min-height: 34px;
-      padding: 7px 14px;
+      background: var(--dams-subbar-grad);
+      color: #ffffff;
+      min-height: 36px;
+      padding: 7px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 14px;
-      font-weight: bold;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      font-weight: 700;
       position: sticky;
       top: 0;
       z-index: 999;
+      box-shadow: 0 4px 16px rgba(27, 40, 82, .24);
     }
 
     .layout {
       display: grid;
-      grid-template-columns: 1fr 310px;
-      min-height: calc(100vh - 34px);
+      grid-template-columns: 1fr 315px;
+      min-height: calc(100vh - 86px);
     }
 
     .main {
-      padding: 15px 45px;
-      background: #ffffff;
+      padding: 20px 32px 32px;
+      background: transparent;
     }
 
-    .qbox { max-width: 950px; }
+    .qbox {
+      max-width: 960px;
+      margin: 0 auto;
+      background: var(--dams-card-bg);
+      border: 1px solid var(--dams-border);
+      border-radius: 16px;
+      padding: 18px 22px 22px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 26px rgba(45, 32, 78, .08);
+    }
 
     .student-info {
       font-size: 13px;
       margin-bottom: 10px;
       line-height: 1.5;
-      color: #333;
+      color: var(--dams-muted);
+    }
+
+    .schedule-info {
+      font-size: 12px;
+      font-weight: 600;
     }
 
     .qtitle {
-      font-weight: bold;
+      font-weight: 800;
       margin-bottom: 12px;
       font-size: 15px;
+      color: #ffffff;
+      background: var(--dams-header-grad);
+      padding: 8px 14px;
+      border-radius: 9px;
+      letter-spacing: .01em;
     }
 
     .qtext {
-      background: #f7f7f7;
-      padding: 12px;
-      border-radius: 4px;
-      line-height: 1.45;
+      background: rgba(255, 255, 255, .75);
+      border: 1px solid var(--dams-border);
+      padding: 14px 16px;
+      border-radius: 10px;
+      line-height: 1.55;
       font-size: 15px;
       margin-bottom: 14px;
       white-space: pre-wrap;
+      color: var(--dams-text);
     }
 
     .media-status {
       display: none;
       padding: 12px;
       margin: 12px 0;
-      background: #eef3f9;
-      border: 1px solid #d6dce5;
-      border-radius: 6px;
-      color: #003b66;
+      background: #f3ecf8;
+      border: 1px solid var(--dams-border);
+      border-radius: 8px;
+      color: var(--dams-purple);
       font-size: 14px;
-      font-weight: bold;
+      font-weight: 700;
       text-align: center;
     }
 
-    .qimg {
+    .qimg,
+    #qImgWrap img {
       width: 100%;
       max-height: 520px;
       object-fit: contain;
       display: block;
       margin: 12px auto;
-      border: 1px solid #ddd;
-      border-radius: 4px;
+      border: 1px solid var(--dams-border);
+      border-radius: 10px;
       cursor: zoom-in;
       background: #ffffff;
     }
@@ -97,99 +184,174 @@
       max-height: 520px;
       display: block;
       margin: 12px auto;
-      border: 1px solid #ddd;
-      border-radius: 4px;
+      border: 1px solid var(--dams-border);
+      border-radius: 10px;
       background: #000000;
     }
 
     .opts { margin-top: 10px; }
 
+    /* Tactile Option Cards */
     .opt {
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(74, 38, 106, .20);
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 9px;
       font-size: 14px;
-      background: white;
+      background: rgba(255, 255, 255, .86);
+      color: var(--dams-text);
       cursor: pointer;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 2px 6px rgba(27, 40, 82, .04);
+      transition:
+        transform .08s cubic-bezier(.22, 1, .36, 1),
+        background .14s ease,
+        border-color .14s ease,
+        box-shadow .14s ease;
     }
 
-    .opt:hover { background: #f6f8fb; }
+    .opt:hover {
+      background: #f9f3fc;
+      border-color: rgba(142, 33, 104, .42);
+    }
+
+    .opt:active {
+      transform: scale(0.988) translateY(1px);
+      background: #f1e3f7;
+    }
 
     .opt.selected {
-      background: #dbeafe;
-      border-color: #003b66;
-      font-weight: bold;
+      background: linear-gradient(95deg, rgba(27, 40, 82, .10), rgba(142, 33, 104, .12));
+      border-color: var(--dams-magenta);
+      font-weight: 700;
+      box-shadow: 0 0 0 2px rgba(142, 33, 104, .16);
     }
 
     .radio-circle {
-      width: 13px;
-      height: 13px;
-      min-width: 13px;
+      width: 15px;
+      height: 15px;
+      min-width: 15px;
       border-radius: 50%;
-      border: 2px solid #8a8a8a;
+      border: 2px solid #8c84a6;
       display: inline-block;
       position: relative;
+      transition: border-color .15s ease;
     }
 
-    .opt.selected .radio-circle { border-color: #0057d9; }
+    .opt.selected .radio-circle {
+      border-color: var(--dams-magenta);
+    }
 
     .opt.selected .radio-circle::after {
       content: "";
       width: 7px;
       height: 7px;
-      background: #0057d9;
+      background: var(--dams-magenta);
       border-radius: 50%;
       position: absolute;
-      left: 1px;
-      top: 1px;
+      left: 2px;
+      top: 2px;
     }
 
     .actions {
       display: flex;
-      gap: 8px;
-      margin-top: 12px;
+      gap: 10px;
+      margin-top: 14px;
       flex-wrap: wrap;
     }
 
+    /* Tactile 3D Action Buttons */
     button {
-      background: #003b66;
-      color: white;
+      position: relative;
+      overflow: hidden;
+      background: var(--dams-btn-grad);
+      color: #ffffff;
       border: none;
-      border-radius: 5px;
-      padding: 9px 14px;
-      font-weight: bold;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-weight: 700;
       cursor: pointer;
       font-size: 13px;
+      user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow:
+        0 4px 0 #1f1745,
+        0 6px 14px rgba(110, 34, 108, .24);
+      transition:
+        transform .08s cubic-bezier(.22, 1, .36, 1),
+        box-shadow .08s cubic-bezier(.22, 1, .36, 1),
+        filter .15s ease,
+        opacity .15s ease;
     }
 
-    button:hover { opacity: 0.9; }
+    button:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow:
+        0 5px 0 #1f1745,
+        0 8px 18px rgba(110, 34, 108, .30);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(3px) scale(0.975) !important;
+      box-shadow:
+        0 1px 0 #1f1745,
+        0 2px 5px rgba(110, 34, 108, .20) !important;
+      filter: brightness(0.95);
+    }
 
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+      box-shadow: 0 2px 0 rgba(31, 23, 69, .35);
     }
 
-    button.danger { background: #c40035; }
+    button.danger {
+      background: var(--dams-submit-grad);
+      box-shadow:
+        0 4px 0 #5b112e,
+        0 6px 14px rgba(160, 28, 76, .28);
+    }
 
+    button.danger:hover:not(:disabled) {
+      box-shadow:
+        0 5px 0 #5b112e,
+        0 8px 18px rgba(160, 28, 76, .34);
+    }
+
+    button.danger:active:not(:disabled) {
+      transform: translateY(3px) scale(0.975) !important;
+      box-shadow: 0 1px 0 #5b112e !important;
+    }
+
+    /* Right Question Palette */
     .palette {
-      background: #f3f5fa;
-      border-left: 1px solid #d6dce5;
-      padding: 25px 18px;
-      min-height: calc(100vh - 34px);
+      background: rgba(255, 255, 255, .64);
+      border-left: 1px solid var(--dams-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 22px 18px;
+      min-height: calc(100vh - 86px);
       position: sticky;
-      top: 34px;
-      max-height: calc(100vh - 34px);
+      top: 36px;
+      max-height: calc(100vh - 36px);
       overflow-y: auto;
       scroll-behavior: smooth;
     }
 
     .palette h3 {
       margin: 0 0 16px 0;
-      font-size: 20px;
+      font-size: 18px;
+      color: var(--dams-indigo);
+      font-weight: 800;
     }
 
     #pal {
@@ -203,42 +365,60 @@
       width: 38px;
       height: 38px;
       padding: 0;
-      border-radius: 6px;
-      border: none;
+      border-radius: 8px;
+      border: 1px solid rgba(74, 38, 106, .18);
       font-size: 13px;
-      font-weight: bold;
-      color: #111;
-      background: #dbe3e7;
+      font-weight: 800;
+      color: var(--dams-indigo);
+      background: rgba(255, 255, 255, .92);
+      box-shadow: 0 3px 0 rgba(74, 38, 106, .18);
     }
 
-    #pal button.current {
-      outline: 3px solid #000;
-      outline-offset: 2px;
+    #pal button:active {
+      transform: translateY(2px) scale(0.94) !important;
+      box-shadow: 0 1px 0 rgba(74, 38, 106, .22) !important;
     }
 
     #pal button.unanswered {
-      background: #dbe3e7;
-      color: #111;
+      background: rgba(232, 228, 242, .9);
+      color: var(--dams-indigo);
     }
 
     #pal button.answered {
       background: #2e7d32;
-      color: white;
+      color: #ffffff;
+      border-color: #1b5e20;
+      box-shadow: 0 3px 0 #1b5e20;
     }
 
     #pal button.review {
-      background: #7b1fa2;
-      color: white;
+      background: #6b2570;
+      color: #ffffff;
+      border-color: #46144a;
+      box-shadow: 0 3px 0 #46144a;
     }
 
     #pal button.ansreview {
-      background: #0d70b7;
-      color: white;
+      background: #273770;
+      color: #ffffff;
+      border-color: #172047;
+      box-shadow: 0 3px 0 #172047;
+    }
+
+    #pal button.current {
+      background: var(--dams-gold);
+      color: #1b2852;
+      border-color: #9e7113;
+      box-shadow: 0 3px 0 #9e7113;
+      outline: 2px solid var(--dams-indigo);
+      outline-offset: 2px;
     }
 
     .legend {
-      margin-top: 16px;
+      margin-top: 18px;
       font-size: 13px;
+      color: var(--dams-muted);
+      font-weight: 600;
     }
 
     .legend div {
@@ -255,66 +435,113 @@
       border-radius: 3px;
     }
 
-    .dot.unanswered { background: #dbe3e7; }
+    .dot.unanswered { background: #dcd6ea; border: 1px solid rgba(74, 38, 106, .25); }
     .dot.answered { background: #2e7d32; }
-    .dot.review { background: #7b1fa2; }
-    .dot.ansreview { background: #0d70b7; }
+    .dot.review { background: #6b2570; }
+    .dot.ansreview { background: #273770; }
 
     .warning {
-      color: #c62828;
-      font-weight: bold;
+      color: #b91c1c;
+      font-weight: 800;
       margin-top: 14px;
       font-size: 14px;
     }
 
+    /* Ripple wave */
+    .dams-ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      background: rgba(255, 255, 255, .42);
+      pointer-events: none;
+      animation: damsRippleAnim .48s ease-out forwards;
+    }
+
+    .opt .dams-ripple,
+    #pal button.unanswered .dams-ripple {
+      background: rgba(142, 33, 104, .22);
+    }
+
+    @keyframes damsRippleAnim {
+      to {
+        transform: scale(3.2);
+        opacity: 0;
+      }
+    }
+
+    /* Image Zoom Modal */
     .img-modal {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.92);
+      background: rgba(15, 12, 34, 0.94);
       z-index: 9999;
     }
 
     .img-modal.show { display: block; }
 
     .img-modal-top {
-      height: 55px;
+      height: 58px;
       display: flex;
       justify-content: flex-end;
       align-items: center;
       gap: 10px;
-      padding: 10px;
+      padding: 10px 14px;
     }
 
     .img-modal-body {
-      height: calc(100vh - 55px);
+      height: calc(100vh - 58px);
       display: flex;
       justify-content: center;
       align-items: center;
       overflow: auto;
     }
 
-    .img-modal-body img {
+    .img-modal-body img,
+    #imgModalPic {
       max-width: 95%;
       max-height: 95%;
       object-fit: contain;
     }
 
+    .candidate-id-display {
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
     @media (max-width: 768px) {
+      .brand-banner {
+        padding: 7px 12px;
+        gap: 10px;
+      }
+
+      .brand-logo-wrap img { height: 24px; }
+      .brand-text-title { font-size: 14px; }
+
       .topbar {
         height: auto;
         min-height: 36px;
-        font-size: 13px;
+        font-size: 12px;
         padding: 8px 10px;
+      }
+
+      .candidate-id-display {
+        display: block;
+        margin-top: 3px;
+        font-size: 12px;
       }
 
       .layout { display: block; }
 
       .main { padding: 12px; }
 
+      .qbox { padding: 14px 12px; }
+
       .qtext { font-size: 14px; }
 
       .qimg,
+      #qImgWrap img,
       .qvideo {
         max-height: 360px;
       }
@@ -324,16 +551,16 @@
         padding: 10px;
       }
 
-      .actions { gap: 6px; }
+      .actions { gap: 7px; }
 
       .actions button {
-        padding: 8px 10px;
+        padding: 8px 11px;
         font-size: 12px;
       }
 
       .palette {
         border-left: none;
-        border-top: 1px solid #d6dce5;
+        border-top: 1px solid var(--dams-border);
         min-height: auto;
         padding: 18px 12px;
         position: static;
@@ -358,46 +585,29 @@
       #pal { grid-template-columns: repeat(5, 42px); }
     }
 
-    #qImgWrap img {
-      width: 100%;
-      max-height: 520px;
-      object-fit: contain;
-      display: block;
-      margin: 12px auto;
-      border: 1px solid #ddd;
-      border-radius: 4px;
-      cursor: zoom-in;
-      background: #fff;
-    }
-
-    #imgModalPic {
-      max-width: 95%;
-      max-height: 95%;
-      object-fit: contain;
-    }
-
-    .student-info { margin-bottom: 10px; }
-    .schedule-info { font-size: 12px; font-weight: normal; }
-
-    /* Candidate ID in exam header */
-    .candidate-id-display {
-      font-size: 12px;
-      font-weight: bold;
-      white-space: nowrap;
-    }
-
-    @media (max-width: 768px) {
-      .candidate-id-display {
-        display: block;
-        margin-top: 3px;
-        font-size: 12px;
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
       }
     }
-</style>
+  </style>
 </head>
 
 <body>
 
+  <!-- DAMS Branded Top Banner -->
+  <div class="brand-banner">
+    <div class="brand-logo-wrap">
+      <img src="IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
+    </div>
+    <div>
+      <div class="brand-text-title">DAMS TRIVANDRUM</div>
+      <div class="brand-text-sub">NEET PG / INI-CET MOCK TEST SERIES</div>
+    </div>
+  </div>
+
+  <!-- Sticky Exam Status Bar -->
   <header class="topbar">
     <div>
       DAMS TRIVANDRUM - MOCK TEST SERIES
@@ -478,7 +688,7 @@
     </div>
   </div>
 
-  <!-- Load configuration first, then the single exam controller. -->
+  <!-- Load configuration first, then the single exam controller -->
   <script src="config.js?v=20261110a"></script>
   <script src="exam.js?v=20261110a"></script>
 
@@ -489,12 +699,8 @@
         const candidate = JSON.parse(
           sessionStorage.getItem("neet_candidate") || "{}"
         );
-
-        const candidateId =
-          candidate.candidateId || candidate.id || "";
-
+        const candidateId = candidate.candidateId || candidate.id || "";
         const display = document.getElementById("candidateIdDisplay");
-
         if (display) {
           display.textContent = candidateId || "Not available";
         }
@@ -504,6 +710,36 @@
           display.textContent = "Not available";
         }
       }
+    })();
+  </script>
+
+  <!-- Tactile Ripple + Haptic Feedback for Buttons, Options & Palette Tiles -->
+  <script>
+    (function () {
+      'use strict';
+      document.addEventListener('pointerdown', function (e) {
+        const target = e.target.closest('button, .opt');
+        if (!target || target.disabled) return;
+
+        if (navigator.vibrate) {
+          try { navigator.vibrate(10); } catch (err) {}
+        }
+
+        const rect = target.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
+        const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
+
+        const ripple = document.createElement('span');
+        ripple.className = 'dams-ripple';
+        ripple.style.width = size + 'px';
+        ripple.style.height = size + 'px';
+        ripple.style.left = x + 'px';
+        ripple.style.top = y + 'px';
+
+        target.appendChild(ripple);
+        setTimeout(function () { ripple.remove(); }, 500);
+      }, { passive: true });
     })();
   </script>
 
