@@ -233,6 +233,49 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
+/**
+ * Resolve question image references to URLs served by this Cloudflare Pages
+ * site. Supports:
+ *   images/Q005_image.png  -> /images/Q005_image.png
+ *   /images/Q005_image.png -> /images/Q005_image.png
+ *   ./images/Q005_image.png -> /images/Q005_image.png
+ *   Q005_image.png         -> /images/Q005_image.png
+ *   https://...            -> unchanged absolute URL
+ *
+ * A bare filename is treated as an asset in the repository's images/ folder.
+ */
+function resolveQuestionImageUrl(imageValue) {
+  const raw = String(imageValue ?? '').trim();
+  if (!raw) return '';
+
+  // Preserve absolute remote/data/blob URLs exactly as supplied.
+  if (/^(https?:|data:|blob:)/i.test(raw)) {
+    return raw;
+  }
+
+  // Preserve protocol-relative URLs while supplying the current protocol.
+  if (raw.startsWith('//')) {
+    return `${window.location.protocol}${raw}`;
+  }
+
+  // Normalize Windows separators and remove leading ./ segments.
+  let clean = raw.replace(/\\/g, '/');
+  clean = clean.replace(/^(?:\.\/)+/, '');
+
+  // Root-absolute site paths should remain rooted at the website origin.
+  if (clean.startsWith('/')) {
+    return new URL(clean, window.location.origin).href;
+  }
+
+  // Older rows may contain only the filename. In this CBT, image assets
+  // uploaded to GitHub are stored under the root-level images/ directory.
+  if (!clean.includes('/')) {
+    clean = `images/${clean}`;
+  }
+
+  return new URL(`/${clean.replace(/^\/+/, '')}`, window.location.origin).href;
+}
+
 async function postAPI(payload, options = {}) {
   const API_URL =
     window.API_URL ||
@@ -446,16 +489,18 @@ function preloadNextQuestionImage() {
   if (!state || !Q.length) return;
 
   const next = Q[state.current + 1];
-
   if (!next || !next.image) return;
 
-  // Only preload the next image,
-  // rather than downloading every image at once.
+  const imageUrl = resolveQuestionImageUrl(next.image);
+  if (!imageUrl) return;
 
+  // Only preload the next question image, not the entire question bank.
   const preloader = new Image();
-
   preloader.decoding = 'async';
-  preloader.src = next.image;
+  if ('fetchPriority' in preloader) {
+    preloader.fetchPriority = 'low';
+  }
+  preloader.src = imageUrl;
 }
 
 function renderPalette() {
@@ -617,34 +662,32 @@ function render() {
 
     if (q.image) {
       const img = document.createElement('img');
+      const requestedImage = String(q.image).trim();
+      const imageUrl = resolveQuestionImageUrl(requestedImage);
 
-      const imagePath = String(q.image || '').trim();
-
-img.src = /^https?:\/\//i.test(imagePath)
-  ? imagePath
-  : '/' + imagePath.replace(/^\/+/, '');
       img.alt = 'Question image';
       img.title = 'Tap to zoom';
-
       img.loading = 'eager';
       img.decoding = 'async';
-      img.fetchPriority = 'high';
+      if ('fetchPriority' in img) {
+        img.fetchPriority = 'high';
+      }
 
+      // Keep the resolved URL for both the displayed image and zoom modal.
       img.addEventListener('click', () => {
-        openImgModal(q.image);
+        openImgModal(imageUrl);
       });
 
       img.addEventListener('error', () => {
-        console.warn(
-          'Question image failed to load:',
-          q.image
-        );
-
-        img.alt =
-          'Question image could not be loaded';
-
+        console.warn('Question image failed to load:', {
+          requestedImage,
+          resolvedImageUrl: imageUrl,
+          browserCurrentSrc: img.currentSrc || ''
+        });
+        img.alt = 'Question image could not be loaded';
       }, { once: true });
 
+      img.src = imageUrl;
       qImgWrap.appendChild(img);
     }
   }
