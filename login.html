@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#071a32">
+  <meta name="theme-color" content="#1b2852">
 
   <title>NEET PG MOCK TEST SERIES - Login</title>
 
@@ -11,9 +11,11 @@
 
   <style>
     :root {
-      --login-navy: #0a2342;
-      --login-blue: #174a7c;
-      --login-gold: #d9ad62;
+      --dams-indigo: #1b2852;
+      --dams-purple: #4a266a;
+      --dams-magenta: #8e2168;
+      --dams-gold: #d9a12b;
+      --dams-btn-grad: linear-gradient(95deg, #273770 0%, #6b2570 55%, #a1226a 100%);
     }
 
     * {
@@ -30,137 +32,101 @@
     body {
       min-height: 100vh;
       min-height: 100svh;
-
       display: flex !important;
       align-items: center !important;
       justify-content: flex-end !important;
-
       padding: 30px 18px;
-
-      background-color: #10243d;
-
+      background-color: #1b2852;
       background-image:
         linear-gradient(
           115deg,
-          rgba(5, 18, 35, .72) 0%,
-          rgba(7, 25, 47, .48) 48%,
-          rgba(6, 18, 34, .62) 100%
+          rgba(27, 40, 82, .80) 0%,
+          rgba(63, 39, 105, .62) 52%,
+          rgba(142, 33, 104, .70) 100%
         ),
         url("IMG_4116.jpeg");
-
       background-size: cover;
       background-position: center center;
       background-attachment: fixed;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     }
 
     .login-container {
       width: min(520px, 100%) !important;
       max-width: 520px !important;
-
       margin: 0 5vw 0 auto !important;
-
       float: none !important;
       position: relative !important;
       left: auto !important;
       right: auto !important;
       transform: none !important;
-
       flex: 0 1 520px;
-
       padding: 30px clamp(22px, 4vw, 42px);
-
-      border: 1px solid rgba(255,255,255,.78);
+      border: 1px solid rgba(255, 255, 255, .75);
       border-radius: 22px;
-
-      background: rgba(255,255,255,.97);
-
-      box-shadow: 0 26px 75px rgba(0,0,0,.32);
-
+      background: rgba(255, 255, 255, .94);
+      box-shadow: 0 26px 75px rgba(20, 12, 46, .38);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-
       text-align: left;
     }
 
-    /* DAMS Trivandrum Logo — larger and centred */
-
+    /* DAMS Trivandrum Logo */
     .logo {
       display: block !important;
-
       width: min(100%, 390px);
       height: auto;
       max-height: 120px;
-
       object-fit: contain;
       object-position: center center;
-
       margin: 0 auto 22px;
-
       border: 0;
       border-radius: 0;
       box-shadow: none;
-
       background: transparent;
     }
 
     /* Candidate portal label */
-
     .login-container::before {
       content: "CANDIDATE PORTAL";
-
       display: block;
       width: max-content;
-
       margin: 0 0 15px;
       padding: 7px 11px;
-
-      border-left: 3px solid var(--login-gold);
-      border-radius: 3px;
-
-      background: #f2f5f9;
-      color: var(--login-blue);
-
+      border-left: 3px solid var(--dams-magenta);
+      border-radius: 4px;
+      background: #f4eef8;
+      color: var(--dams-purple);
       font-size: 10px;
       font-weight: 900;
       letter-spacing: .16em;
     }
 
     /* Institution name */
-
     .inst-name {
       margin: 0;
-
-      color: var(--login-navy);
-
+      color: var(--dams-indigo);
       font-size: clamp(23px, 3vw, 30px);
       line-height: 1.18;
-
       letter-spacing: -.025em;
       font-weight: 900;
-
       text-align: center;
     }
 
     .title {
       margin: 10px 0 25px;
-
-      color: #667085;
-
+      color: #635b7a;
       font-size: 14px;
       line-height: 1.5;
       font-weight: 600;
-
       text-align: center;
     }
 
     /* Login form */
-
     .form {
       display: grid;
       grid-template-columns: 1fr 1fr;
-
       gap: 13px;
-
       text-align: left;
     }
 
@@ -169,45 +135,32 @@
       width: 100%;
       min-width: 0;
       height: 49px;
-
-      border: 1px solid #d5dce6;
+      border: 1px solid rgba(74, 38, 106, .24);
       border-radius: 10px;
-
       padding: 0 13px;
-
       background: #fff;
-      color: #172235;
-
+      color: #1c2440;
       font: inherit;
       font-size: 14px;
-
       outline: none;
-
-      transition:
-        border-color .18s ease,
-        box-shadow .18s ease;
+      transition: border-color .18s ease, box-shadow .18s ease;
     }
 
     .form > input:focus,
     .password-box input:focus {
-      border-color: var(--login-blue);
-
-      box-shadow:
-        0 0 0 3px rgba(23,74,124,.12);
+      border-color: var(--dams-magenta);
+      box-shadow: 0 0 0 3px rgba(142, 33, 104, .14);
     }
 
     .form > input::placeholder,
     .password-box input::placeholder {
-      color: #98a2b3;
+      color: #938da8;
     }
 
     /* Password field */
-
     .password-box {
       position: relative;
-
       grid-column: 1 / -1;
-
       width: 100%;
     }
 
@@ -217,67 +170,73 @@
 
     .toggle {
       position: absolute;
-
       top: 50%;
       right: 13px;
-
       transform: translateY(-50%);
-
       display: inline-flex;
       align-items: center;
       justify-content: center;
-
       width: 34px;
       height: 34px;
-
       border: 0;
       border-radius: 8px;
-
       background: transparent;
-      color: #52657c;
-
+      color: var(--dams-purple);
       cursor: pointer;
       font-size: 19px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .08s ease, background .12s ease;
     }
 
-    /* Login button */
+    .toggle:active {
+      transform: translateY(-50%) scale(0.9);
+      background: rgba(142, 33, 104, .10);
+    }
 
+    /* Tactile 3D Login button */
     .form > button {
       grid-column: 1 / -1;
-
+      position: relative;
+      overflow: hidden;
       width: 100%;
       min-height: 51px;
-
       margin-top: 4px;
-
       border: 0;
-      border-radius: 10px;
-
-      background:
-        linear-gradient(100deg, #0b2b50, #1a5285);
-
+      border-radius: 11px;
+      background: var(--dams-btn-grad);
       color: #fff;
-
       font-size: 15px;
       font-weight: 850;
-      letter-spacing: .02em;
-
+      letter-spacing: .04em;
       cursor: pointer;
-
+      user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
       box-shadow:
-        0 8px 18px rgba(13,49,85,.20);
-
+        0 4px 0 #1f1745,
+        0 10px 20px rgba(110, 34, 108, .28);
       transition:
-        transform .18s ease,
-        box-shadow .18s ease,
+        transform .08s cubic-bezier(.22, 1, .36, 1),
+        box-shadow .08s cubic-bezier(.22, 1, .36, 1),
+        filter .15s ease,
         opacity .18s ease;
     }
 
     .form > button:hover:not(:disabled) {
+      filter: brightness(1.07);
       transform: translateY(-1px);
-
       box-shadow:
-        0 11px 22px rgba(13,49,85,.25);
+        0 5px 0 #1f1745,
+        0 12px 24px rgba(110, 34, 108, .34);
+    }
+
+    .form > button:active:not(:disabled) {
+      transform: translateY(3px) scale(0.985) !important;
+      box-shadow:
+        0 1px 0 #1f1745,
+        0 3px 8px rgba(110, 34, 108, .22) !important;
+      filter: brightness(0.95);
     }
 
     .form > button:disabled {
@@ -286,50 +245,52 @@
       transform: none;
     }
 
+    /* Ripple wave */
+    .dams-ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      background: rgba(255, 255, 255, .42);
+      pointer-events: none;
+      animation: damsRippleAnim .48s ease-out forwards;
+    }
+
+    @keyframes damsRippleAnim {
+      to {
+        transform: scale(3.2);
+        opacity: 0;
+      }
+    }
+
     #msg {
       grid-column: 1 / -1;
-
       min-height: 20px;
       margin: 0;
-
       text-align: center;
       font-size: 13px;
-
       overflow-wrap: anywhere;
     }
 
     /* Footer */
-
     .login-container::after {
       content: "Powered by ZENITH HIGH";
-
       display: block;
-
       margin-top: 22px;
       padding-top: 15px;
-
-      border-top: 1px solid #e8edf3;
-
-      color: #7b8796;
-
+      border-top: 1px solid rgba(74, 38, 106, .14);
+      color: #7b7394;
       text-align: center;
-
       font-size: 10px;
       font-weight: 700;
       letter-spacing: .04em;
-
       line-height: 1.5;
     }
 
     /* Mobile responsive design */
-
     @media (max-width: 760px) {
-
       body {
         padding: 18px 13px;
-
         justify-content: center !important;
-
         background-attachment: scroll;
         background-position: center center;
       }
@@ -337,18 +298,14 @@
       .login-container {
         width: min(470px, 100%) !important;
         max-width: 470px !important;
-
         margin: 0 auto !important;
-
         padding: 25px 19px 21px;
-
         border-radius: 18px;
       }
 
       .logo {
         width: min(100%, 340px);
         max-height: 105px;
-
         margin: 0 auto 18px;
       }
 
@@ -380,7 +337,6 @@
     }
 
     @media (max-width: 360px) {
-
       .login-container {
         padding: 23px 15px 18px;
       }
@@ -396,14 +352,13 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-
       *,
       *::before,
       *::after {
         transition: none !important;
+        animation: none !important;
       }
     }
-
   </style>
 </head>
 
@@ -412,7 +367,6 @@
   <main class="login-container">
 
     <!-- DAMS Logo -->
-
     <img
       src="IMG_4060.jpeg"
       class="logo"
@@ -420,19 +374,16 @@
     >
 
     <!-- Institution Name -->
-
     <h2 class="inst-name">
       NEET PG / INICET
     </h2>
 
     <!-- Exam Title -->
-
     <h3 class="title">
       MOCK TEST SERIES Login
     </h3>
 
     <!-- Login Form -->
-
     <div class="form">
 
       <input
@@ -468,7 +419,6 @@
       >
 
       <div class="password-box">
-
         <input
           type="password"
           id="pwd"
@@ -476,14 +426,12 @@
           autocomplete="current-password"
           aria-label="Password"
         >
-
         <button
           class="toggle"
           type="button"
           onclick="togglePassword()"
           aria-label="Show or hide password"
         >👁</button>
-
       </div>
 
       <button
@@ -505,9 +453,34 @@
   </main>
 
   <!-- Load config first, then login logic -->
-
   <script src="config.js?v=20261123a"></script>
   <script src="login.js?v=20261123a"></script>
+
+  <!-- Tactile Ripple + Haptic Feedback -->
+  <script>
+    (function () {
+      'use strict';
+      document.addEventListener('pointerdown', function (e) {
+        const btn = e.target.closest('#loginBtn');
+        if (!btn || btn.disabled) return;
+        if (navigator.vibrate) {
+          try { navigator.vibrate(10); } catch (err) {}
+        }
+        const rect = btn.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
+        const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
+        const ripple = document.createElement('span');
+        ripple.className = 'dams-ripple';
+        ripple.style.width = size + 'px';
+        ripple.style.height = size + 'px';
+        ripple.style.left = x + 'px';
+        ripple.style.top = y + 'px';
+        btn.appendChild(ripple);
+        setTimeout(function () { ripple.remove(); }, 500);
+      }, { passive: true });
+    })();
+  </script>
 
 </body>
 </html>
