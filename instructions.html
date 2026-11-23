@@ -1,163 +1,335 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1b2852" />
 
   <title>DAMS TRIVANDRUM NEET PG / INICET MOCK TEST SERIES - Instructions</title>
 
   <style>
+    :root {
+      --dams-indigo: #1b2852;
+      --dams-purple: #4a266a;
+      --dams-magenta: #8e2168;
+      --dams-gold: #d9a12b;
+      --dams-bg: linear-gradient(135deg, #ebe5f4 0%, #f5ecf5 52%, #e6eaf6 100%);
+      --dams-header-grad: linear-gradient(90deg, #1b2852 0%, #3f2769 52%, #8e2168 100%);
+      --dams-btn-grad: linear-gradient(95deg, #273770 0%, #6b2570 55%, #a1226a 100%);
+      --dams-card-bg: rgba(255, 255, 255, 0.84);
+      --dams-border: rgba(88, 60, 128, 0.18);
+      --dams-text: #1c2440;
+      --dams-muted: #5d6480;
+    }
+
     * {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      font-family: Arial, sans-serif;
-      background: #eef3f9;
-      color: #111827;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--dams-bg) fixed;
+      color: var(--dams-text);
+      min-height: 100vh;
     }
 
+    /* DAMS Indigo-Magenta Branded Header with Logo */
     .topbar {
-      background: #003b66;
-      color: white;
-      padding: 18px 22px;
+      background: var(--dams-header-grad);
+      color: #ffffff;
+      padding: 12px 22px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 18px rgba(27, 40, 82, 0.26);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-logo-wrap {
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 8px;
+      padding: 4px 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.20);
+      flex-shrink: 0;
+    }
+
+    .brand-logo-wrap img {
+      height: 34px;
+      width: auto;
+      display: block;
+      object-fit: contain;
     }
 
     .brand {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      line-height: 1.25;
-      max-width: 520px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #e9d8f4;
+      margin-top: 2px;
     }
 
     .meta {
-      background: rgba(255, 255, 255, 0.15);
-      padding: 12px 18px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 9px 16px;
       border-radius: 999px;
-      font-size: 16px;
+      font-size: 14px;
       font-weight: 700;
-      line-height: 1.4;
+      line-height: 1.35;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
 
+    /* Frosted Glass Instructions Card */
     .ibox {
-      max-width: 900px;
-      margin: 28px auto;
-      background: #ffffff;
-      border-radius: 14px;
-      padding: 32px;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+      max-width: 920px;
+      margin: 28px auto 40px;
+      background: var(--dams-card-bg);
+      border: 1px solid var(--dams-border);
+      border-radius: 18px;
+      padding: 30px 32px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 12px 34px rgba(45, 32, 78, 0.09);
+    }
+
+    .heading-pill {
+      display: inline-block;
+      padding: 5px 11px;
+      border-left: 3px solid var(--dams-magenta);
+      border-radius: 4px;
+      background: #f4eef8;
+      color: var(--dams-purple);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
     }
 
     h2 {
-      margin-top: 0;
-      font-size: 34px;
-      color: #111827;
+      margin: 0 0 18px;
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--dams-indigo);
+      letter-spacing: -0.02em;
     }
 
     .candidateBox {
-      background: #f4f7fb;
-      padding: 14px 16px;
-      border-radius: 10px;
-      margin-bottom: 18px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid var(--dams-border);
+      border-left: 4px solid var(--dams-purple);
+      padding: 13px 16px;
+      border-radius: 11px;
+      margin-bottom: 16px;
       font-size: 15px;
       line-height: 1.6;
+      color: var(--dams-text);
+    }
+
+    .candidateBox b {
+      color: var(--dams-indigo);
     }
 
     .metaRow {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
       margin: 10px 0 22px;
     }
 
     .pill {
-      background: #eef2f7;
-      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid var(--dams-border);
+      padding: 10px 14px;
       border-radius: 10px;
-      font-size: 16px;
+      font-size: 14px;
       line-height: 1.4;
+      color: var(--dams-muted);
+      font-weight: 600;
+    }
+
+    .pill b {
+      color: var(--dams-indigo);
     }
 
     .status-live {
-      color: #0b7a32;
+      color: #15803d !important;
     }
 
     .status-closed {
-      color: #b00020;
+      color: #b91c1c !important;
     }
 
     .status-wait {
-      color: #a86400;
+      color: #b45309 !important;
     }
 
     ul {
-      line-height: 1.8;
-      font-size: 18px;
-      margin-top: 18px;
+      line-height: 1.85;
+      font-size: 16px;
+      margin: 18px 0 22px;
+      padding-left: 22px;
+      color: var(--dams-text);
     }
 
+    ul li {
+      margin-bottom: 4px;
+    }
+
+    ul li::marker {
+      color: var(--dams-magenta);
+      font-weight: bold;
+    }
+
+    /* Tactile 3D Start Exam Button */
     .btn {
-      background: #003b66;
+      position: relative;
+      overflow: hidden;
+      background: var(--dams-btn-grad);
       color: #ffffff;
       border: none;
-      padding: 13px 22px;
-      border-radius: 9px;
+      padding: 14px 28px;
+      min-width: 190px;
+      border-radius: 11px;
       cursor: pointer;
       font-weight: 800;
-      font-size: 16px;
-      margin-top: 10px;
+      font-size: 15px;
+      letter-spacing: 0.03em;
+      margin-top: 6px;
+      user-select: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow:
+        0 4px 0 #1f1745,
+        0 8px 18px rgba(110, 34, 108, 0.28);
+      transition:
+        transform 0.08s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.08s cubic-bezier(0.22, 1, 0.36, 1),
+        filter 0.15s ease,
+        opacity 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow:
+        0 5px 0 #1f1745,
+        0 10px 22px rgba(110, 34, 108, 0.34);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98) !important;
+      box-shadow:
+        0 1px 0 #1f1745,
+        0 2px 6px rgba(110, 34, 108, 0.22) !important;
+      filter: brightness(0.95);
     }
 
     .btn:disabled {
       opacity: 0.45;
       cursor: not-allowed;
+      transform: none;
+      box-shadow: 0 2px 0 rgba(31, 23, 69, 0.35);
+    }
+
+    /* Ripple wave */
+    .dams-ripple {
+      position: absolute;
+      border-radius: 50%;
+      transform: scale(0);
+      background: rgba(255, 255, 255, 0.42);
+      pointer-events: none;
+      animation: damsRippleAnim 0.48s ease-out forwards;
+    }
+
+    @keyframes damsRippleAnim {
+      to {
+        transform: scale(3.2);
+        opacity: 0;
+      }
     }
 
     #msg {
-      color: #b00020;
+      color: #b91c1c;
       font-weight: 700;
       margin-top: 12px;
-      font-size: 15px;
+      font-size: 14px;
     }
 
     @media (max-width: 768px) {
       .topbar {
-        padding: 16px;
+        padding: 12px 14px;
+      }
+
+      .brand-logo-wrap img {
+        height: 26px;
       }
 
       .brand {
-        font-size: 20px;
+        font-size: 15px;
+      }
+
+      .brand-sub {
+        font-size: 10px;
       }
 
       .meta {
-        font-size: 15px;
-        border-radius: 24px;
+        font-size: 13px;
+        padding: 7px 13px;
+        border-radius: 14px;
       }
 
       .ibox {
-        margin: 22px 12px;
-        padding: 24px 20px;
+        margin: 18px 12px 28px;
+        padding: 22px 18px;
+        border-radius: 15px;
       }
 
       h2 {
-        font-size: 30px;
+        font-size: 25px;
       }
 
       ul {
-        font-size: 17px;
-        padding-left: 24px;
+        font-size: 15px;
+        padding-left: 20px;
       }
 
       .pill {
-        font-size: 15px;
+        font-size: 13px;
+        padding: 8px 12px;
+      }
+
+      .btn {
+        width: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
       }
     }
   </style>
@@ -166,11 +338,20 @@
 <body>
 
   <header class="topbar">
-    <div class="brand">DAMS TRIVANDRUM NEET PG / INICET MOCK TEST SERIES</div>
+    <div class="brand-group">
+      <div class="brand-logo-wrap">
+        <img src="IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
+      </div>
+      <div>
+        <div class="brand">DAMS TRIVANDRUM</div>
+        <div class="brand-sub">NEET PG / INI-CET MOCK TEST SERIES</div>
+      </div>
+    </div>
     <div class="meta">IST Time: <b id="istNow">--</b></div>
   </header>
 
   <div class="ibox">
+    <div class="heading-pill">Examination Guidelines</div>
     <h2>Instructions</h2>
 
     <div class="candidateBox" id="candidateInfo"></div>
@@ -225,7 +406,6 @@
     // CANDIDATE SESSION ISOLATION
     // ============================================
 
-    // Active candidate is stored separately for each browser tab.
     const cand = safeParse(
       sessionStorage.getItem("neet_candidate") || ""
     ) || {};
@@ -239,7 +419,6 @@
       throw new Error("Login required");
     }
 
-    // Candidate + exam-window-specific storage key.
     function candidateWindowStorageKey(prefix, id) {
       const cid = encodeURIComponent(String(id || "").trim());
 
@@ -254,7 +433,6 @@
       return prefix + "_" + cid + "_" + startMs + "_" + endMs;
     }
 
-    // Check submission status only for this candidate and exam window.
     const submittedKey = candidateWindowStorageKey(
       "neet_submitted",
       candidateId
@@ -393,6 +571,34 @@
 
       window.location.replace("exam.html?v=20261110a");
     });
+
+    // ============================================
+    // TACTILE RIPPLE + HAPTIC FEEDBACK
+    // ============================================
+
+    document.addEventListener("pointerdown", function(e) {
+      const btn = e.target.closest(".btn");
+      if (!btn || btn.disabled) return;
+
+      if (navigator.vibrate) {
+        try { navigator.vibrate(10); } catch (err) {}
+      }
+
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
+      const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
+
+      const ripple = document.createElement("span");
+      ripple.className = "dams-ripple";
+      ripple.style.width = size + "px";
+      ripple.style.height = size + "px";
+      ripple.style.left = x + "px";
+      ripple.style.top = y + "px";
+
+      btn.appendChild(ripple);
+      setTimeout(function() { ripple.remove(); }, 500);
+    }, { passive: true });
 
     // ============================================
     // INITIALIZATION
