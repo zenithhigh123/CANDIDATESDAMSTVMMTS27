@@ -22,9 +22,7 @@
       --dams-muted: #5d6480;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -34,7 +32,6 @@
       min-height: 100vh;
     }
 
-    /* DAMS Indigo-Magenta Branded Header with Logo */
     .topbar {
       background: var(--dams-header-grad);
       color: #ffffff;
@@ -50,11 +47,7 @@
       box-shadow: 0 4px 18px rgba(27, 40, 82, 0.26);
     }
 
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+    .brand-group { display: flex; align-items: center; gap: 14px; }
 
     .brand-logo-wrap {
       background: rgba(255, 255, 255, 0.96);
@@ -67,27 +60,9 @@
       flex-shrink: 0;
     }
 
-    .brand-logo-wrap img {
-      height: 34px;
-      width: auto;
-      display: block;
-      object-fit: contain;
-    }
-
-    .brand {
-      font-size: 18px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      line-height: 1.2;
-    }
-
-    .brand-sub {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: #e9d8f4;
-      margin-top: 2px;
-    }
+    .brand-logo-wrap img { height: 34px; width: auto; display: block; object-fit: contain; }
+    .brand { font-size: 18px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.2; }
+    .brand-sub { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #e9d8f4; margin-top: 2px; }
 
     .meta {
       background: rgba(255, 255, 255, 0.16);
@@ -101,7 +76,6 @@
       -webkit-backdrop-filter: blur(6px);
     }
 
-    /* Frosted Glass Instructions Card */
     .ibox {
       max-width: 920px;
       margin: 28px auto 40px;
@@ -128,13 +102,7 @@
       margin-bottom: 8px;
     }
 
-    h2 {
-      margin: 0 0 18px;
-      font-size: 30px;
-      font-weight: 900;
-      color: var(--dams-indigo);
-      letter-spacing: -0.02em;
-    }
+    h2 { margin: 0 0 18px; font-size: 30px; font-weight: 900; color: var(--dams-indigo); letter-spacing: -0.02em; }
 
     .candidateBox {
       background: rgba(255, 255, 255, 0.88);
@@ -148,16 +116,8 @@
       color: var(--dams-text);
     }
 
-    .candidateBox b {
-      color: var(--dams-indigo);
-    }
-
-    .metaRow {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin: 10px 0 22px;
-    }
+    .candidateBox b { color: var(--dams-indigo); }
+    .metaRow { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 22px; }
 
     .pill {
       background: rgba(255, 255, 255, 0.88);
@@ -170,40 +130,15 @@
       font-weight: 600;
     }
 
-    .pill b {
-      color: var(--dams-indigo);
-    }
+    .pill b { color: var(--dams-indigo); }
+    .status-live { color: #15803d !important; }
+    .status-closed { color: #b91c1c !important; }
+    .status-wait { color: #b45309 !important; }
 
-    .status-live {
-      color: #15803d !important;
-    }
+    ul { line-height: 1.85; font-size: 16px; margin: 18px 0 22px; padding-left: 22px; color: var(--dams-text); }
+    ul li { margin-bottom: 4px; }
+    ul li::marker { color: var(--dams-magenta); font-weight: bold; }
 
-    .status-closed {
-      color: #b91c1c !important;
-    }
-
-    .status-wait {
-      color: #b45309 !important;
-    }
-
-    ul {
-      line-height: 1.85;
-      font-size: 16px;
-      margin: 18px 0 22px;
-      padding-left: 22px;
-      color: var(--dams-text);
-    }
-
-    ul li {
-      margin-bottom: 4px;
-    }
-
-    ul li::marker {
-      color: var(--dams-magenta);
-      font-weight: bold;
-    }
-
-    /* Tactile 3D Start Exam Button */
     .btn {
       position: relative;
       overflow: hidden;
@@ -221,29 +156,19 @@
       user-select: none;
       touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
-      box-shadow:
-        0 4px 0 #1f1745,
-        0 8px 18px rgba(110, 34, 108, 0.28);
-      transition:
-        transform 0.08s cubic-bezier(0.22, 1, 0.36, 1),
-        box-shadow 0.08s cubic-bezier(0.22, 1, 0.36, 1),
-        filter 0.15s ease,
-        opacity 0.15s ease;
+      box-shadow: 0 4px 0 #1f1745, 0 8px 18px rgba(110, 34, 108, 0.28);
+      transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.08s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease, opacity 0.15s ease;
     }
 
     .btn:hover:not(:disabled) {
       filter: brightness(1.08);
       transform: translateY(-1px);
-      box-shadow:
-        0 5px 0 #1f1745,
-        0 10px 22px rgba(110, 34, 108, 0.34);
+      box-shadow: 0 5px 0 #1f1745, 0 10px 22px rgba(110, 34, 108, 0.34);
     }
 
     .btn:active:not(:disabled) {
       transform: translateY(3px) scale(0.98) !important;
-      box-shadow:
-        0 1px 0 #1f1745,
-        0 2px 6px rgba(110, 34, 108, 0.22) !important;
+      box-shadow: 0 1px 0 #1f1745, 0 2px 6px rgba(110, 34, 108, 0.22) !important;
       filter: brightness(0.95);
     }
 
@@ -254,7 +179,6 @@
       box-shadow: 0 2px 0 rgba(31, 23, 69, 0.35);
     }
 
-    /* Ripple wave */
     .dams-ripple {
       position: absolute;
       border-radius: 50%;
@@ -264,73 +188,24 @@
       animation: damsRippleAnim 0.48s ease-out forwards;
     }
 
-    @keyframes damsRippleAnim {
-      to {
-        transform: scale(3.2);
-        opacity: 0;
-      }
-    }
-
-    #msg {
-      color: #b91c1c;
-      font-weight: 700;
-      margin-top: 12px;
-      font-size: 14px;
-    }
+    @keyframes damsRippleAnim { to { transform: scale(3.2); opacity: 0; } }
+    #msg { color: #b91c1c; font-weight: 700; margin-top: 12px; font-size: 14px; }
 
     @media (max-width: 768px) {
-      .topbar {
-        padding: 12px 14px;
-      }
-
-      .brand-logo-wrap img {
-        height: 26px;
-      }
-
-      .brand {
-        font-size: 15px;
-      }
-
-      .brand-sub {
-        font-size: 10px;
-      }
-
-      .meta {
-        font-size: 13px;
-        padding: 7px 13px;
-        border-radius: 14px;
-      }
-
-      .ibox {
-        margin: 18px 12px 28px;
-        padding: 22px 18px;
-        border-radius: 15px;
-      }
-
-      h2 {
-        font-size: 25px;
-      }
-
-      ul {
-        font-size: 15px;
-        padding-left: 20px;
-      }
-
-      .pill {
-        font-size: 13px;
-        padding: 8px 12px;
-      }
-
-      .btn {
-        width: 100%;
-      }
+      .topbar { padding: 12px 14px; }
+      .brand-logo-wrap img { height: 26px; }
+      .brand { font-size: 15px; }
+      .brand-sub { font-size: 10px; }
+      .meta { font-size: 13px; padding: 7px 13px; border-radius: 14px; }
+      .ibox { margin: 18px 12px 28px; padding: 22px 18px; border-radius: 15px; }
+      h2 { font-size: 25px; }
+      ul { font-size: 15px; padding-left: 20px; }
+      .pill { font-size: 13px; padding: 8px 12px; }
+      .btn { width: 100%; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        transition: none !important;
-        animation: none !important;
-      }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
@@ -377,20 +252,11 @@
     <p id="msg"></p>
   </div>
 
-  <!-- Load config before the inline script -->
-  <script src="config.js?v=20261110a"></script>
+  <script src="config.js?v=20261124b"></script>
 
   <script>
-    // ============================================
-    // SAFE JSON PARSING
-    // ============================================
-
     function safeParse(value) {
-      try {
-        return JSON.parse(value);
-      } catch (e) {
-        return null;
-      }
+      try { return JSON.parse(value); } catch (e) { return null; }
     }
 
     function escapeHtml(text) {
@@ -402,50 +268,13 @@
         .replaceAll("'", "&#039;");
     }
 
-    // ============================================
-    // CANDIDATE SESSION ISOLATION
-    // ============================================
-
-    const cand = safeParse(
-      sessionStorage.getItem("neet_candidate") || ""
-    ) || {};
-
-    const candidateId = String(
-      cand.candidateId || cand.id || ""
-    ).trim();
+    const cand = safeParse(sessionStorage.getItem("neet_candidate") || "") || {};
+    const candidateId = String(cand.candidateId || cand.id || "").trim();
 
     if (!cand.token || !candidateId) {
-      window.location.replace("login.html?v=20261110a");
+      window.location.replace("login.html?v=20261124b");
       throw new Error("Login required");
     }
-
-    function candidateWindowStorageKey(prefix, id) {
-      const cid = encodeURIComponent(String(id || "").trim());
-
-      const startMs = Number.isFinite(window.EXAM_START_MS)
-        ? window.EXAM_START_MS
-        : 0;
-
-      const endMs = Number.isFinite(window.EXAM_END_MS)
-        ? window.EXAM_END_MS
-        : 0;
-
-      return prefix + "_" + cid + "_" + startMs + "_" + endMs;
-    }
-
-    const submittedKey = candidateWindowStorageKey(
-      "neet_submitted",
-      candidateId
-    );
-
-    if (localStorage.getItem(submittedKey) === "yes") {
-      window.location.replace("result.html?v=20261110a");
-      throw new Error("This candidate has already submitted");
-    }
-
-    // ============================================
-    // PAGE ELEMENTS
-    // ============================================
 
     const istNow = document.getElementById("istNow");
     const startIST = document.getElementById("startIST");
@@ -460,59 +289,30 @@
       " | <b>ID:</b> " + escapeHtml(candidateId) +
       " | <b>Email:</b> " + escapeHtml(cand.email || "");
 
-    // ============================================
-    // IST TIME FORMATTING
-    // ============================================
-
     if (typeof window.formatIST !== "function") {
       window.formatIST = function(dateOrMs = Date.now()) {
-        const d = typeof dateOrMs === "number"
-          ? new Date(dateOrMs)
-          : dateOrMs;
-
-        return d.toLocaleString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          hour12: true
-        });
+        const d = typeof dateOrMs === "number" ? new Date(dateOrMs) : dateOrMs;
+        return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true });
       };
     }
 
-    // ============================================
-    // EXAM WINDOW CHECK
-    // ============================================
-
     if (typeof window.isWithinExamWindow !== "function") {
       window.isWithinExamWindow = function(nowMs = Date.now()) {
-        if (
-          !Number.isFinite(window.EXAM_START_MS) ||
-          !Number.isFinite(window.EXAM_END_MS)
-        ) {
+        if (!Number.isFinite(window.EXAM_START_MS) || !Number.isFinite(window.EXAM_END_MS)) {
           return true;
         }
-
-        return (
-          nowMs >= window.EXAM_START_MS &&
-          nowMs <= window.EXAM_END_MS
-        );
+        return nowMs >= window.EXAM_START_MS && nowMs <= window.EXAM_END_MS;
       };
     }
 
     function hasValidSchedule() {
-      return (
-        Number.isFinite(window.EXAM_START_MS) &&
-        Number.isFinite(window.EXAM_END_MS)
-      );
+      return Number.isFinite(window.EXAM_START_MS) && Number.isFinite(window.EXAM_END_MS);
     }
 
     function showSchedule() {
       if (hasValidSchedule()) {
-        startIST.textContent = window.formatIST(
-          window.EXAM_START_MS
-        );
-
-        endIST.textContent = window.formatIST(
-          window.EXAM_END_MS
-        );
+        startIST.textContent = window.formatIST(window.EXAM_START_MS);
+        endIST.textContent = window.formatIST(window.EXAM_END_MS);
       } else {
         startIST.textContent = "Not Set";
         endIST.textContent = "Not Set";
@@ -523,10 +323,6 @@
       statusTxt.textContent = text;
       statusTxt.className = className || "";
     }
-
-    // ============================================
-    // LIVE EXAM STATUS
-    // ============================================
 
     function tick() {
       istNow.textContent = window.formatIST(Date.now());
@@ -539,7 +335,6 @@
       }
 
       const now = Date.now();
-
       if (now < window.EXAM_START_MS) {
         setStatus("Not Started", "status-wait");
         startBtn.disabled = true;
@@ -559,59 +354,39 @@
       msg.textContent = "";
     }
 
-    // ============================================
-    // START EXAM
-    // ============================================
-
     startBtn.addEventListener("click", function() {
       if (!window.isWithinExamWindow()) {
         tick();
         return;
       }
-
-      window.location.replace("exam.html?v=20261110a");
+      window.location.replace("exam.html?v=20261124b");
     });
-
-    // ============================================
-    // TACTILE RIPPLE + HAPTIC FEEDBACK
-    // ============================================
 
     document.addEventListener("pointerdown", function(e) {
       const btn = e.target.closest(".btn");
       if (!btn || btn.disabled) return;
-
       if (navigator.vibrate) {
         try { navigator.vibrate(10); } catch (err) {}
       }
-
       const rect = btn.getBoundingClientRect();
       const size = Math.max(rect.width, rect.height);
       const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
       const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
-
       const ripple = document.createElement("span");
       ripple.className = "dams-ripple";
       ripple.style.width = size + "px";
       ripple.style.height = size + "px";
       ripple.style.left = x + "px";
       ripple.style.top = y + "px";
-
       btn.appendChild(ripple);
       setTimeout(function() { ripple.remove(); }, 500);
     }, { passive: true });
 
-    // ============================================
-    // INITIALIZATION
-    // ============================================
-
     showSchedule();
     tick();
-
     setInterval(tick, 1000);
 
-    // Preserve existing browser back-button behaviour.
     history.replaceState(null, "", location.href);
-
     window.addEventListener("popstate", function() {
       history.pushState(null, "", location.href);
     });
