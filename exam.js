@@ -1,14 +1,8 @@
 /***********************
  * exam.js - SECURE SERVER-SCORED VERSION
- *
- * Fixes:
- * 1. Avoid selecting options when the candidate is scrolling.
- * 2. Scroll to the question automatically after Next / Previous / palette navigation.
- * 3. Deduplicate blur + visibility events and keep the server violation count authoritative.
- * 4. Preload the next question image and decode images asynchronously.
- *
- * Questions/options are fetched from Apps Script.
- * No answer key or client-side scoring is present in this file.
+ * - Server (Google Sheet) is authoritative for submitted status & fresh attempts
+ * - Automatically resets local answers if admin cleared Google Sheet attempt
+ * - Redirects cleanly to login.html if token was deleted/invalidated
  ***********************/
 
 'use strict';
@@ -21,56 +15,22 @@ function safeParse(s) {
   }
 }
 
-// Candidate session is isolated to the current browser tab.
-
-const cand = safeParse(
-  sessionStorage.getItem('neet_candidate') || ''
-);
-
-const activeCandidateId = String(
-  cand?.candidateId || cand?.id || ''
-).trim();
+const cand = safeParse(sessionStorage.getItem('neet_candidate') || '');
+const activeCandidateId = String(cand?.candidateId || cand?.id || '').trim();
 
 function candidateWindowStorageKey(prefix, candidateId) {
-  const cid = encodeURIComponent(
-    String(candidateId || '').trim()
-  );
-
-  const startMs = Number.isFinite(window.EXAM_START_MS)
-    ? window.EXAM_START_MS
-    : 0;
-
-  const endMs = Number.isFinite(window.EXAM_END_MS)
-    ? window.EXAM_END_MS
-    : 0;
-
+  const cid = encodeURIComponent(String(candidateId || '').trim());
+  const startMs = Number.isFinite(window.EXAM_START_MS) ? window.EXAM_START_MS : 0;
+  const endMs = Number.isFinite(window.EXAM_END_MS) ? window.EXAM_END_MS : 0;
   return `${prefix}_${cid}_${startMs}_${endMs}`;
 }
 
-const SUBMITTED_KEY = candidateWindowStorageKey(
-  'neet_submitted',
-  activeCandidateId
-);
-
-const RESULT_KEY = candidateWindowStorageKey(
-  'neet_result',
-  activeCandidateId
-);
+const SUBMITTED_KEY = candidateWindowStorageKey('neet_submitted', activeCandidateId);
+const RESULT_KEY = candidateWindowStorageKey('neet_result', activeCandidateId);
 
 if (!cand || !cand.token || !activeCandidateId) {
-  location.replace('login.html');
-
-  throw new Error(
-    'Candidate session missing; redirecting to login.'
-  );
-}
-
-if (localStorage.getItem(SUBMITTED_KEY) === 'yes') {
-  location.replace('result.html');
-
-  throw new Error(
-    'This candidate has already submitted; redirecting to result.'
-  );
+  location.replace('login.html?v=20261124b');
+  throw new Error('Candidate session missing; redirecting to login.');
 }
 
 let Q = [];
@@ -83,10 +43,8 @@ let serverStartedAtMs = 0;
 let serverClockOffsetMs = 0;
 
 let attemptReady = false;
-
 let suppressVioUntil = 0;
 let lastViolationAt = 0;
-
 let authoritativeViolationCount = 0;
 let timerIntervalId = null;
 
@@ -98,15 +56,10 @@ function canCountViolation() {
   return Date.now() > suppressVioUntil;
 }
 
-const IS_IOS = /iPhone|iPad|iPod/i.test(
-  navigator.userAgent
-);
+const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 function formatIndianTime(dateOrMs = Date.now()) {
-  const d = typeof dateOrMs === 'number'
-    ? new Date(dateOrMs)
-    : dateOrMs;
-
+  const d = typeof dateOrMs === 'number' ? new Date(dateOrMs) : dateOrMs;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata',
     year: 'numeric',
@@ -117,15 +70,9 @@ function formatIndianTime(dateOrMs = Date.now()) {
     second: '2-digit',
     hour12: true
   }).formatToParts(d);
-
-  const get = t =>
-    parts.find(p => p.type === t)?.value || '';
-
+  const get = t => parts.find(p => p.type === t)?.value || '';
   return `${get('day')}-${get('month')}-${get('year')} ${get('hour')}:${get('minute')}:${get('second')} ${(get('dayPeriod') || '').toUpperCase()}`;
 }
-
-// IST header/schedule are display-only.
-// Server time is authoritative for the attempt.
 
 const istClock = document.getElementById('istClock');
 const examStartEl = document.getElementById('examStartIST');
@@ -133,33 +80,21 @@ const examEndEl = document.getElementById('examEndIST');
 
 if (istClock) {
   const tick = () => {
-    istClock.textContent = window.formatIST
-      ? window.formatIST(Date.now())
-      : formatIndianTime(Date.now());
+    istClock.textContent = window.formatIST ? window.formatIST(Date.now()) : formatIndianTime(Date.now());
   };
-
   tick();
-
   setInterval(tick, 1000);
 }
 
 if (examStartEl) {
   examStartEl.textContent = Number.isFinite(window.EXAM_START_MS)
-    ? (
-        window.formatIST
-          ? window.formatIST(window.EXAM_START_MS)
-          : formatIndianTime(window.EXAM_START_MS)
-      )
+    ? (window.formatIST ? window.formatIST(window.EXAM_START_MS) : formatIndianTime(window.EXAM_START_MS))
     : '--';
 }
 
 if (examEndEl) {
   examEndEl.textContent = Number.isFinite(window.EXAM_END_MS)
-    ? (
-        window.formatIST
-          ? window.formatIST(window.EXAM_END_MS)
-          : formatIndianTime(window.EXAM_END_MS)
-      )
+    ? (window.formatIST ? window.formatIST(window.EXAM_END_MS) : formatIndianTime(window.EXAM_END_MS))
     : '--';
 }
 
@@ -184,23 +119,13 @@ const imgCloseBtn = document.getElementById('imgCloseBtn');
 const imgFullBtn = document.getElementById('imgFullBtn');
 
 function buildStateKey() {
-  const cid = String(
-    cand?.candidateId || cand?.id || 'guest'
-  );
-
-  const startMs = Number.isFinite(window.EXAM_START_MS)
-    ? window.EXAM_START_MS
-    : 0;
-
-  const endMs = Number.isFinite(window.EXAM_END_MS)
-    ? window.EXAM_END_MS
-    : 0;
-
+  const cid = String(cand?.candidateId || cand?.id || 'guest');
+  const startMs = Number.isFinite(window.EXAM_START_MS) ? window.EXAM_START_MS : 0;
+  const endMs = Number.isFinite(window.EXAM_END_MS) ? window.EXAM_END_MS : 0;
   return `neet_exam_state_${cid}_${startMs}_${endMs}`;
 }
 
 const KEY = buildStateKey();
-
 const LEGACY_KEY = 'neet_exam_state';
 
 function defaultState() {
@@ -215,17 +140,10 @@ function defaultState() {
 
 function save() {
   if (!state) return;
-
   try {
-    localStorage.setItem(
-      KEY,
-      JSON.stringify(state)
-    );
+    localStorage.setItem(KEY, JSON.stringify(state));
   } catch (e) {
-    console.warn(
-      'Could not save exam state locally:',
-      e
-    );
+    console.warn('Could not save exam state locally:', e);
   }
 }
 
@@ -233,460 +151,222 @@ function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
-/**
- * Resolve question image references to URLs served by this Cloudflare Pages
- * site. Supports:
- *   images/Q005_image.png  -> /images/Q005_image.png
- *   /images/Q005_image.png -> /images/Q005_image.png
- *   ./images/Q005_image.png -> /images/Q005_image.png
- *   Q005_image.png         -> /images/Q005_image.png
- *   https://...            -> unchanged absolute URL
- *
- * A bare filename is treated as an asset in the repository's images/ folder.
- */
 function resolveQuestionImageUrl(imageValue) {
   const raw = String(imageValue ?? '').trim();
   if (!raw) return '';
+  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
+  if (raw.startsWith('//')) return `${window.location.protocol}${raw}`;
 
-  // Preserve absolute remote/data/blob URLs exactly as supplied.
-  if (/^(https?:|data:|blob:)/i.test(raw)) {
-    return raw;
-  }
-
-  // Preserve protocol-relative URLs while supplying the current protocol.
-  if (raw.startsWith('//')) {
-    return `${window.location.protocol}${raw}`;
-  }
-
-  // Normalize Windows separators and remove leading ./ segments.
-  let clean = raw.replace(/\\/g, '/');
-  clean = clean.replace(/^(?:\.\/)+/, '');
-
-  // Root-absolute site paths should remain rooted at the website origin.
-  if (clean.startsWith('/')) {
-    return new URL(clean, window.location.origin).href;
-  }
-
-  // Older rows may contain only the filename. In this CBT, image assets
-  // uploaded to GitHub are stored under the root-level images/ directory.
-  if (!clean.includes('/')) {
-    clean = `images/${clean}`;
-  }
-
+  let clean = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+  if (clean.startsWith('/')) return new URL(clean, window.location.origin).href;
+  if (!clean.includes('/')) clean = `images/${clean}`;
   return new URL(`/${clean.replace(/^\/+/, '')}`, window.location.origin).href;
 }
 
 async function postAPI(payload, options = {}) {
-  const API_URL =
-    window.API_URL ||
-    window.EXAM_API_URL ||
-    '';
-
-  if (!API_URL) {
-    throw new Error(
-      'API_URL not set in config.js'
-    );
-  }
+  const API_URL = window.API_URL || window.EXAM_API_URL || '';
+  if (!API_URL) throw new Error('API_URL not set in config.js');
 
   const ctrl = new AbortController();
-
   const timeoutMs = Number(options.timeoutMs) || 30000;
-
-  const timer = setTimeout(
-    () => ctrl.abort(),
-    timeoutMs
-  );
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
   try {
     const fetchOptions = {
       method: 'POST',
-
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
-
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
-
       cache: 'no-store',
-
       signal: ctrl.signal
     };
+    if (options.keepalive === true) fetchOptions.keepalive = true;
 
-    // Useful for small violation reports during page/app transitions.
-
-    if (options.keepalive === true) {
-      fetchOptions.keepalive = true;
-    }
-
-    const res = await fetch(
-      API_URL,
-      fetchOptions
-    );
-
+    const res = await fetch(API_URL, fetchOptions);
     const txt = await res.text();
-
     let data;
-
     try {
       data = JSON.parse(txt);
     } catch (e) {
-      throw new Error(
-        'Apps Script returned an invalid response. Check the web-app deployment.'
-      );
+      throw new Error('Apps Script returned an invalid response. Check the web-app deployment.');
     }
 
     if (!res.ok || data.ok === false) {
-      throw new Error(
-        data.error ||
-        data.message ||
-        ('HTTP ' + res.status)
-      );
+      throw new Error(data.error || data.message || ('HTTP ' + res.status));
     }
-
     return data;
-
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      throw new Error(
-        'The server took too long to respond. Check your internet connection and retry.'
-      );
+      throw new Error('The server took too long to respond. Check your internet connection and retry.');
     }
-
     throw err;
-
   } finally {
     clearTimeout(timer);
   }
 }
 
 function loadLocalState() {
-  // Do not migrate the old global state key into a server-managed attempt.
-  // It may contain answers from a different exam or question ordering.
+  let loaded = safeParse(localStorage.getItem(KEY) || '');
 
-  let loaded = safeParse(
-    localStorage.getItem(KEY) || ''
-  );
-
-  if (!loaded || typeof loaded !== 'object') {
+  // If the server issued a brand-new attempt (e.g. after admin deleted sheet rows), discard old local state
+  if (
+    !loaded ||
+    typeof loaded !== 'object' ||
+    (Number.isFinite(loaded.startedAt) && Math.abs(loaded.startedAt - serverStartedAtMs) > 5000)
+  ) {
     loaded = defaultState();
   }
 
-  if (
-    !loaded.answers ||
-    typeof loaded.answers !== 'object'
-  ) {
-    loaded.answers = {};
-  }
-
-  if (
-    !loaded.marked ||
-    typeof loaded.marked !== 'object'
-  ) {
-    loaded.marked = {};
-  }
-
-  if (
-    !Number.isFinite(loaded.current) ||
-    loaded.current < 0
-  ) {
-    loaded.current = 0;
-  }
-
-  if (loaded.current >= totalQ) {
-    loaded.current = Math.max(0, totalQ - 1);
-  }
-
-  if (!Number.isFinite(loaded.violations)) {
-    loaded.violations = 0;
-  }
+  if (!loaded.answers || typeof loaded.answers !== 'object') loaded.answers = {};
+  if (!loaded.marked || typeof loaded.marked !== 'object') loaded.marked = {};
+  if (!Number.isFinite(loaded.current) || loaded.current < 0) loaded.current = 0;
+  if (loaded.current >= totalQ) loaded.current = Math.max(0, totalQ - 1);
+  if (!Number.isFinite(loaded.violations)) loaded.violations = 0;
 
   loaded.startedAt = serverStartedAtMs;
 
-  // Keep only this server-issued attempt's question IDs
-  // and valid option IDs.
-
-  const allowedIds = new Set(
-    Q.map(q => String(q.id))
-  );
-
+  const allowedIds = new Set(Q.map(q => String(q.id)));
   Object.keys(loaded.answers).forEach(id => {
-    if (
-      !allowedIds.has(String(id)) ||
-      !['A', 'B', 'C', 'D'].includes(
-        String(loaded.answers[id]).toUpperCase()
-      )
-    ) {
+    if (!allowedIds.has(String(id)) || !['A', 'B', 'C', 'D'].includes(String(loaded.answers[id]).toUpperCase())) {
       delete loaded.answers[id];
     } else {
-      loaded.answers[id] =
-        String(loaded.answers[id]).toUpperCase();
+      loaded.answers[id] = String(loaded.answers[id]).toUpperCase();
     }
   });
 
   Object.keys(loaded.marked).forEach(id => {
-    if (!allowedIds.has(String(id))) {
-      delete loaded.marked[id];
-    } else {
-      loaded.marked[id] =
-        loaded.marked[id] === true;
-    }
+    if (!allowedIds.has(String(id))) delete loaded.marked[id];
+    else loaded.marked[id] = loaded.marked[id] === true;
   });
 
   state = loaded;
-
   save();
 
-  // Remove the obsolete shared key.
-
-  try {
-    localStorage.removeItem(LEGACY_KEY);
-  } catch (e) {}
+  try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 }
 
 function palClass(qid) {
   const a = state.answers[qid];
   const m = !!state.marked[qid];
-
-  if (a === undefined && !m) {
-    return 'pbtn unanswered';
-  }
-
-  if (a !== undefined && !m) {
-    return 'pbtn answered';
-  }
-
-  if (a === undefined && m) {
-    return 'pbtn review';
-  }
-
+  if (a === undefined && !m) return 'pbtn unanswered';
+  if (a !== undefined && !m) return 'pbtn answered';
+  if (a === undefined && m) return 'pbtn review';
   return 'pbtn ansreview';
 }
 
 function scrollToQuestionTop() {
   if (!qTitle) return;
-
   requestAnimationFrame(() => {
     const topbar = document.querySelector('.topbar');
-
-    const stickyOffset = topbar
-      ? topbar.getBoundingClientRect().height
-      : 0;
-
-    const targetY =
-      window.scrollY +
-      qTitle.getBoundingClientRect().top -
-      stickyOffset -
-      12;
-
-    window.scrollTo({
-      top: Math.max(0, targetY),
-      behavior: 'smooth'
-    });
+    const stickyOffset = topbar ? topbar.getBoundingClientRect().height : 0;
+    const targetY = window.scrollY + qTitle.getBoundingClientRect().top - stickyOffset - 12;
+    window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
   });
 }
 
 function preloadNextQuestionImage() {
   if (!state || !Q.length) return;
-
   const next = Q[state.current + 1];
   if (!next || !next.image) return;
-
   const imageUrl = resolveQuestionImageUrl(next.image);
   if (!imageUrl) return;
-
-  // Only preload the next question image, not the entire question bank.
   const preloader = new Image();
   preloader.decoding = 'async';
-  if ('fetchPriority' in preloader) {
-    preloader.fetchPriority = 'low';
-  }
+  if ('fetchPriority' in preloader) preloader.fetchPriority = 'low';
   preloader.src = imageUrl;
 }
 
 function renderPalette() {
   if (!pal || !state) return;
-
   pal.innerHTML = '';
-
   Q.forEach((q, idx) => {
     const b = document.createElement('button');
-
     b.type = 'button';
     b.textContent = idx + 1;
-
-    b.className =
-      palClass(q.id) +
-      (idx === state.current ? ' current' : '');
-
+    b.className = palClass(q.id) + (idx === state.current ? ' current' : '');
     b.addEventListener('click', () => {
       state.current = idx;
-
       save();
       render();
       scrollToQuestionTop();
     });
-
     pal.appendChild(b);
   });
 }
 
 function openImgModal(src) {
   if (!imgModal || !imgModalPic) return;
-
   suppressViolations(1500);
-
   imgModalPic.src = src;
-
   imgModal.classList.add('show');
-
-  imgModal.setAttribute(
-    'aria-hidden',
-    'false'
-  );
+  imgModal.setAttribute('aria-hidden', 'false');
 }
 
 function closeImgModal() {
   if (!imgModal) return;
-
   imgModal.classList.remove('show');
-
-  imgModal.setAttribute(
-    'aria-hidden',
-    'true'
-  );
-
-  if (imgModalPic) {
-    imgModalPic.removeAttribute('src');
-  }
+  imgModal.setAttribute('aria-hidden', 'true');
+  if (imgModalPic) imgModalPic.removeAttribute('src');
 }
 
-if (imgCloseBtn) {
-  imgCloseBtn.addEventListener(
-    'click',
-    closeImgModal
-  );
-}
-
-if (imgModal) {
-  imgModal.addEventListener('click', e => {
-    if (e.target === imgModal) {
-      closeImgModal();
-    }
-  });
-}
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') {
-    closeImgModal();
-  }
-});
+if (imgCloseBtn) imgCloseBtn.addEventListener('click', closeImgModal);
+if (imgModal) imgModal.addEventListener('click', e => { if (e.target === imgModal) closeImgModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeImgModal(); });
 
 if (imgFullBtn) {
   imgFullBtn.addEventListener('click', async () => {
     suppressViolations(4000);
-
     try {
-      if (
-        imgModalPic &&
-        imgModalPic.requestFullscreen
-      ) {
-        await imgModalPic.requestFullscreen();
-
-      } else if (
-        imgModal &&
-        imgModal.requestFullscreen
-      ) {
-        await imgModal.requestFullscreen();
-
-      } else {
-        alert(
-          'Fullscreen not supported on this device/browser.'
-        );
-      }
-
+      if (imgModalPic && imgModalPic.requestFullscreen) await imgModalPic.requestFullscreen();
+      else if (imgModal && imgModal.requestFullscreen) await imgModal.requestFullscreen();
+      else alert('Fullscreen not supported on this device/browser.');
     } catch (err) {
-      alert(
-        'Fullscreen blocked: ' + err.message
-      );
+      alert('Fullscreen blocked: ' + err.message);
     }
   });
 }
 
 function setAnswer(qid, optionId) {
   if (!state) return;
-
-  state.answers[qid] =
-    String(optionId).toUpperCase();
-
+  state.answers[qid] = String(optionId).toUpperCase();
   save();
   renderPalette();
 }
 
 function clearAnswer(qid) {
   if (!state) return;
-
   delete state.answers[qid];
-
   save();
   renderPalette();
 }
 
 function toggleMark(qid) {
   if (!state) return;
-
-  state.marked[qid] =
-    !state.marked[qid];
-
+  state.marked[qid] = !state.marked[qid];
   save();
   renderPalette();
 }
 
 function render() {
   if (!state) return;
-
   const q = Q[state.current];
-
   if (!q) return;
 
-  if (qTitle) {
-    qTitle.textContent =
-      `Question ${state.current + 1} of ${totalQ}`;
-  }
-
-  if (qText) {
-    qText.textContent = q.question || '';
-  }
+  if (qTitle) qTitle.textContent = `Question ${state.current + 1} of ${totalQ}`;
+  if (qText) qText.textContent = q.question || '';
 
   if (qImgWrap) {
     qImgWrap.innerHTML = '';
-
     if (q.image) {
       const img = document.createElement('img');
       const requestedImage = String(q.image).trim();
       const imageUrl = resolveQuestionImageUrl(requestedImage);
-
       img.alt = 'Question image';
       img.title = 'Tap to zoom';
       img.loading = 'eager';
       img.decoding = 'async';
-      if ('fetchPriority' in img) {
-        img.fetchPriority = 'high';
-      }
-
-      // Keep the resolved URL for both the displayed image and zoom modal.
-      img.addEventListener('click', () => {
-        openImgModal(imageUrl);
-      });
-
-      img.addEventListener('error', () => {
-        console.warn('Question image failed to load:', {
-          requestedImage,
-          resolvedImageUrl: imageUrl,
-          browserCurrentSrc: img.currentSrc || ''
-        });
-        img.alt = 'Question image could not be loaded';
-      }, { once: true });
-
+      if ('fetchPriority' in img) img.fetchPriority = 'high';
+      img.addEventListener('click', () => openImgModal(imageUrl));
+      img.addEventListener('error', () => { img.alt = 'Question image could not be loaded'; }, { once: true });
       img.src = imageUrl;
       qImgWrap.appendChild(img);
     }
@@ -694,84 +374,41 @@ function render() {
 
   if (opts) {
     opts.innerHTML = '';
-
     const picked = state.answers[q.id];
-
     (q.options || []).forEach(option => {
       const row = document.createElement('label');
-
       row.className = 'opt';
-
-      row.classList.toggle(
-        'selected',
-        picked === option.id
-      );
+      row.classList.toggle('selected', picked === option.id);
 
       const radio = document.createElement('input');
-
       radio.type = 'radio';
       radio.name = 'opt';
       radio.value = option.id;
       radio.checked = picked === option.id;
-
-      radio.setAttribute(
-        'aria-label',
-        option.text || `Option ${option.id}`
-      );
+      radio.setAttribute('aria-label', option.text || `Option ${option.id}`);
 
       const span = document.createElement('span');
-
       span.className = 'optText';
       span.textContent = option.text;
-
-      // IMPORTANT:
-      // Do not select on touchstart, pointerdown or generic row click.
-      // Those events also occur while a candidate is scrolling.
-      // Native radio change fires only when the control is actually selected.
 
       radio.addEventListener('change', () => {
         if (radio.checked) {
           setAnswer(q.id, option.id);
-
-          // Update visual selection without rebuilding the radio
-          // while the browser is completing its native touch interaction.
-
-          opts.querySelectorAll('.opt').forEach(el => {
-            el.classList.remove('selected');
-          });
-
+          opts.querySelectorAll('.opt').forEach(el => el.classList.remove('selected'));
           row.classList.add('selected');
         }
       });
 
       row.appendChild(radio);
       row.appendChild(span);
-
       opts.appendChild(row);
     });
   }
 
-  if (elVio) {
-    elVio.textContent =
-      String(state.violations || 0);
-  }
-
-  if (prevBtn) {
-    prevBtn.disabled =
-      state.current <= 0;
-  }
-
-  if (nextBtn) {
-    nextBtn.disabled =
-      state.current >= totalQ - 1;
-  }
-
-  if (markBtn) {
-    markBtn.textContent =
-      state.marked[q.id]
-        ? 'Unmark'
-        : 'Mark for Review';
-  }
+  if (elVio) elVio.textContent = String(state.violations || 0);
+  if (prevBtn) prevBtn.disabled = state.current <= 0;
+  if (nextBtn) nextBtn.disabled = state.current >= totalQ - 1;
+  if (markBtn) markBtn.textContent = state.marked[q.id] ? 'Unmark' : 'Mark for Review';
 
   renderPalette();
   preloadNextQuestionImage();
@@ -779,61 +416,38 @@ function render() {
 
 if (prevBtn) {
   prevBtn.addEventListener('click', () => {
-    if (state && state.current > 0) {
-      state.current--;
-
-      save();
-      render();
-      scrollToQuestionTop();
-    }
+    if (state && state.current > 0) { state.current--; save(); render(); scrollToQuestionTop(); }
   });
 }
 
 if (nextBtn) {
   nextBtn.addEventListener('click', () => {
-    if (state && state.current < totalQ - 1) {
-      state.current++;
-
-      save();
-      render();
-      scrollToQuestionTop();
-    }
+    if (state && state.current < totalQ - 1) { state.current++; save(); render(); scrollToQuestionTop(); }
   });
 }
 
 if (clearBtn) {
   clearBtn.addEventListener('click', () => {
     const q = Q[state?.current];
-
-    if (q) {
-      clearAnswer(q.id);
-      render();
-    }
+    if (q) { clearAnswer(q.id); render(); }
   });
 }
 
 if (markBtn) {
   markBtn.addEventListener('click', () => {
     const q = Q[state?.current];
-
-    if (q) {
-      toggleMark(q.id);
-      render();
-    }
+    if (q) { toggleMark(q.id); render(); }
   });
 }
 
 if (submitBtn) {
   submitBtn.addEventListener('click', () => {
-    if (confirm('Submit exam now?')) {
-      submitExam(false, 'MANUAL_SUBMIT');
-    }
+    if (confirm('Submit exam now?')) submitExam(false, 'MANUAL_SUBMIT');
   });
 }
 
 async function postViolation(type, details = '') {
   if (!attemptReady || !state) return;
-
   try {
     const data = await postAPI({
       action: 'violation',
@@ -841,165 +455,62 @@ async function postViolation(type, details = '') {
       candidateId: cand.candidateId || cand.id || '',
       type: type,
       details: details
-    }, {
-      timeoutMs: 12000,
-      keepalive: true
-    });
+    }, { timeoutMs: 12000, keepalive: true });
 
-    if (
-      Number.isFinite(
-        Number(data.violationCount)
-      )
-    ) {
-      authoritativeViolationCount = Math.max(
-        authoritativeViolationCount,
-        Number(data.violationCount)
-      );
-
-      state.violations = Math.max(
-        Number(state.violations) || 0,
-        authoritativeViolationCount
-      );
+    if (Number.isFinite(Number(data.violationCount))) {
+      authoritativeViolationCount = Math.max(authoritativeViolationCount, Number(data.violationCount));
+      state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount);
     }
-
     save();
-
-    if (elVio) {
-      elVio.textContent =
-        String(state.violations || 0);
-    }
-
+    if (elVio) elVio.textContent = String(state.violations || 0);
   } catch (err) {
-    console.warn(
-      'Violation log failed:',
-      err
-    );
+    console.warn('Violation log failed:', err);
   }
 }
 
 function addViolation(reason) {
-  if (
-    !canCountViolation() ||
-    !state ||
-    !attemptReady ||
-    submitted
-  ) {
-    return;
-  }
-
-  // A single app/tab switch may emit both visibilitychange and blur.
-  // Treat events within this short interval as the same incident.
-
+  if (!canCountViolation() || !state || !attemptReady || submitted) return;
   const now = Date.now();
-
-  if (now - lastViolationAt < 2000) {
-    return;
-  }
-
+  if (now - lastViolationAt < 2000) return;
   lastViolationAt = now;
 
-  state.violations = Math.max(
-    Number(state.violations) || 0,
-    authoritativeViolationCount
-  ) + 1;
-
+  state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount) + 1;
   save();
-
-  if (elVio) {
-    elVio.textContent =
-      String(state.violations);
-  }
-
-  postViolation(
-    reason,
-    `Visibility/focus event during exam. Local count=${state.violations}`
-  );
+  if (elVio) elVio.textContent = String(state.violations);
+  postViolation(reason, `Visibility/focus event during exam. Local count=${state.violations}`);
 
   if (window.PROCTOR_BLUR === true) {
     document.body.classList.add('proctor-blur');
-
-    setTimeout(() => {
-      document.body.classList.remove('proctor-blur');
-    }, 1500);
+    setTimeout(() => document.body.classList.remove('proctor-blur'), 1500);
   }
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') {
-    addViolation('TAB_SWITCH');
-  }
+  if (document.visibilityState === 'hidden') addViolation('TAB_SWITCH');
 });
 
 window.addEventListener('blur', () => {
-  // iOS app switching is more consistently detected through visibilitychange.
-  // On desktop, count focus loss only if the page is still visible.
-
-  if (
-    !IS_IOS &&
-    document.visibilityState === 'visible'
-  ) {
-    addViolation('WINDOW_BLUR');
-  }
+  if (!IS_IOS && document.visibilityState === 'visible') addViolation('WINDOW_BLUR');
 });
 
 function updateTimer() {
   if (submitted || !attemptReady) return;
-
-  const estimatedServerNow =
-    Date.now() + serverClockOffsetMs;
-
-  const left = Math.max(
-    0,
-    serverEndsAtMs - estimatedServerNow
-  );
-
+  const estimatedServerNow = Date.now() + serverClockOffsetMs;
+  const left = Math.max(0, serverEndsAtMs - estimatedServerNow);
   const secs = Math.floor(left / 1000);
-
   const hh = Math.floor(secs / 3600);
   const mm = Math.floor((secs % 3600) / 60);
   const ss = secs % 60;
-
-  if (elTime) {
-    elTime.textContent =
-      `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
-  }
-
-  if (left <= 0) {
-    submitExam(
-      true,
-      'SERVER_DEADLINE_REACHED'
-    );
-  }
+  if (elTime) elTime.textContent = `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
+  if (left <= 0) submitExam(true, 'SERVER_DEADLINE_REACHED');
 }
 
-async function submitExam(
-  isAuto = false,
-  reason = 'SUBMIT'
-) {
-  if (
-    submitted ||
-    !attemptReady ||
-    !state
-  ) {
-    return;
-  }
-
+async function submitExam(isAuto = false, reason = 'SUBMIT') {
+  if (submitted || !attemptReady || !state) return;
   submitted = true;
-
-  [
-    submitBtn,
-    prevBtn,
-    nextBtn,
-    clearBtn,
-    markBtn
-  ].forEach(b => {
-    if (b) b.disabled = true;
-  });
+  [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
 
   try {
-    // Only selected option IDs and review markers leave the browser.
-    // Server calculates the actual score.
-
     const data = await postAPI({
       action: 'submit',
       token: cand.token,
@@ -1009,265 +520,126 @@ async function submitExam(
       reason: reason,
       isAuto: !!isAuto,
       userAgent: navigator.userAgent || ''
-    }, {
-      timeoutMs: 30000
-    });
+    }, { timeoutMs: 30000 });
 
-    if (
-      data.candidateId &&
-      String(data.candidateId).trim() !== activeCandidateId
-    ) {
-      throw new Error(
-        'Server returned a result for a different candidate. Submission was not saved in this session.'
-      );
+    if (data.candidateId && String(data.candidateId).trim() !== activeCandidateId) {
+      throw new Error('Server returned a result for a different candidate.');
     }
 
     const result = {
       name: data.name || cand.name || '',
-
-      candidateId:
-        data.candidateId || activeCandidateId,
-
+      email: data.email || cand.email || '',
+      phone: data.phone || cand.phone || '',
+      candidateId: data.candidateId || activeCandidateId,
       score: data.score,
       correct: data.correct,
       wrong: data.wrong,
       unattempted: data.unattempted,
       totalQuestions: data.totalQuestions,
       timeTakenSec: data.timeTakenSec,
-
-      violations: (
-        data.violations !== undefined
-          ? data.violations
-          : (
-              data.violationCount !== undefined
-                ? data.violationCount
-                : (state.violations || 0)
-            )
-      ),
-
-      startedAt:
-        data.startedAt ||
-        formatIndianTime(serverStartedAtMs),
-
-      endedAt:
-        data.endedAt ||
-        formatIndianTime(Date.now())
+      violations: data.violations !== undefined
+        ? data.violations
+        : (data.violationCount !== undefined ? data.violationCount : (state.violations || 0)),
+      startedAt: data.startedAt || formatIndianTime(serverStartedAtMs),
+      endedAt: data.endedAt || formatIndianTime(Date.now())
     };
 
-    // Save this candidate's result only.
+    localStorage.setItem(SUBMITTED_KEY, 'yes');
+    localStorage.setItem(RESULT_KEY, JSON.stringify(result));
+    localStorage.setItem('neet_result', JSON.stringify(result));
 
-    localStorage.setItem(
-      SUBMITTED_KEY,
-      'yes'
-    );
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 
-    localStorage.setItem(
-      RESULT_KEY,
-      JSON.stringify(result)
-    );
-
-    try {
-      localStorage.removeItem(KEY);
-    } catch (e) {}
-
-    try {
-      localStorage.removeItem(LEGACY_KEY);
-    } catch (e) {}
-
-    location.replace('result.html');
-
+    location.replace('result.html?v=20261124b');
   } catch (err) {
-    alert(
-      'Submission failed: ' +
-      (
-        err && err.message
-          ? err.message
-          : err
-      )
-    );
-
+    alert('Submission failed: ' + (err && err.message ? err.message : err));
     submitted = false;
-
-    [
-      submitBtn,
-      prevBtn,
-      nextBtn,
-      clearBtn,
-      markBtn
-    ].forEach(b => {
-      if (b) b.disabled = false;
-    });
+    [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = false; });
   }
 }
 
 async function init() {
-  if (qTitle) {
-    qTitle.textContent = 'Loading questions…';
-  }
-
-  if (qText) {
-    qText.textContent =
-      'Please wait. Your examination is being prepared.';
-  }
+  if (qTitle) qTitle.textContent = 'Loading questions…';
+  if (qText) qText.textContent = 'Please wait. Your examination is being prepared.';
 
   try {
     const data = await postAPI({
       action: 'startExam',
       token: cand.token,
       candidateId: cand.candidateId || cand.id || ''
-    }, {
-      timeoutMs: 45000
-    });
+    }, { timeoutMs: 45000 });
 
     if (data.alreadySubmitted) {
-      if (
-        data.candidateId &&
-        String(data.candidateId).trim() !== activeCandidateId
-      ) {
-        throw new Error(
-          'Server returned a submitted result for a different candidate.'
-        );
+      if (data.candidateId && String(data.candidateId).trim() !== activeCandidateId) {
+        throw new Error('Server returned a submitted result for a different candidate.');
       }
 
-      const priorResult = Object.assign(
-        {},
-        data,
-        {
-          candidateId:
-            data.candidateId || activeCandidateId
-        }
-      );
+      const priorResult = Object.assign({}, data, {
+        candidateId: data.candidateId || activeCandidateId,
+        name: data.name || cand.name || '',
+        email: data.email || cand.email || '',
+        phone: data.phone || cand.phone || ''
+      });
 
-      localStorage.setItem(
-        SUBMITTED_KEY,
-        'yes'
-      );
+      localStorage.setItem(SUBMITTED_KEY, 'yes');
+      localStorage.setItem(RESULT_KEY, JSON.stringify(priorResult));
+      localStorage.setItem('neet_result', JSON.stringify(priorResult));
 
-      localStorage.setItem(
-        RESULT_KEY,
-        JSON.stringify(priorResult)
-      );
-
-      location.replace('result.html');
-
+      location.replace('result.html?v=20261124b');
       return;
     }
 
-    if (
-      data.candidateId &&
-      String(data.candidateId).trim() !== activeCandidateId
-    ) {
-      throw new Error(
-        'Server returned an exam attempt for a different candidate.'
-      );
+    if (data.candidateId && String(data.candidateId).trim() !== activeCandidateId) {
+      throw new Error('Server returned an exam attempt for a different candidate.');
     }
 
-    if (
-      !Array.isArray(data.questions) ||
-      !data.questions.length
-    ) {
-      throw new Error(
-        'No questions were returned by the secure question service.'
-      );
+    if (!Array.isArray(data.questions) || !data.questions.length) {
+      throw new Error('No questions were returned by the secure question service.');
     }
 
     Q = data.questions;
     totalQ = Q.length;
 
-    serverStartedAtMs =
-      new Date(data.startedAtISO).getTime();
-
+    serverStartedAtMs = new Date(data.startedAtISO).getTime();
     serverClockOffsetMs = data.serverNowISO
       ? new Date(data.serverNowISO).getTime() - Date.now()
       : 0;
+    serverEndsAtMs = new Date(data.endsAtISO).getTime();
 
-    serverEndsAtMs =
-      new Date(data.endsAtISO).getTime();
-
-    if (
-      !Number.isFinite(serverStartedAtMs) ||
-      !Number.isFinite(serverEndsAtMs) ||
-      serverEndsAtMs <= serverStartedAtMs
-    ) {
-      throw new Error(
-        'Invalid exam timing received from server.'
-      );
+    if (!Number.isFinite(serverStartedAtMs) || !Number.isFinite(serverEndsAtMs) || serverEndsAtMs <= serverStartedAtMs) {
+      throw new Error('Invalid exam timing received from server.');
     }
 
-    authoritativeViolationCount = Math.max(
-      0,
-      Number(data.violationCount) || 0
-    );
-
+    authoritativeViolationCount = Math.max(0, Number(data.violationCount) || 0);
     loadLocalState();
-
-    state.violations = Math.max(
-      Number(state.violations) || 0,
-      authoritativeViolationCount
-    );
+    state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount);
 
     attemptReady = true;
-
     save();
-
-    if (!inExamWindowDisplayOnly()) {
-      console.warn(
-        'Local schedule differs from server schedule; server schedule is authoritative.'
-      );
-    }
-
     updateTimer();
 
-    if (timerIntervalId) {
-      clearInterval(timerIntervalId);
-    }
-
-    timerIntervalId = setInterval(
-      updateTimer,
-      1000
-    );
-
+    if (timerIntervalId) clearInterval(timerIntervalId);
+    timerIntervalId = setInterval(updateTimer, 1000);
     render();
 
   } catch (err) {
-    console.error(
-      'Exam initialization failed:',
-      err
-    );
+    console.error('Exam initialization failed:', err);
+    const errMsg = String(err && err.message ? err.message : err);
 
-    if (qTitle) {
-      qTitle.textContent =
-        'Unable to load examination';
+    // If token was removed/expired in Google Sheet, cleanly return to login page
+    if (/invalid token|expired|revoked|session is no longer active/i.test(errMsg)) {
+      try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
+      try { localStorage.removeItem(SUBMITTED_KEY); } catch (e) {}
+      try { localStorage.removeItem(RESULT_KEY); } catch (e) {}
+      location.replace('login.html?v=20261124b');
+      return;
     }
 
-    if (qText) {
-      qText.textContent =
-        (
-          err && err.message
-            ? err.message
-            : 'Please refresh or contact the administrator.'
-        );
-    }
-
-    if (submitBtn) submitBtn.disabled = true;
-    if (prevBtn) prevBtn.disabled = true;
-    if (nextBtn) nextBtn.disabled = true;
-    if (clearBtn) clearBtn.disabled = true;
-    if (markBtn) markBtn.disabled = true;
+    if (qTitle) qTitle.textContent = 'Unable to load examination';
+    if (qText) qText.textContent = errMsg || 'Please refresh or contact the administrator.';
+    [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
   }
-}
-
-function inExamWindowDisplayOnly() {
-  // Informational only.
-  // Apps Script enforces the real schedule.
-
-  if (
-    typeof window.isWithinExamWindow !== 'function'
-  ) {
-    return true;
-  }
-
-  return window.isWithinExamWindow(Date.now());
 }
 
 init();
