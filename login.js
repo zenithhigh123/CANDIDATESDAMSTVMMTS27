@@ -1,15 +1,8 @@
 /************************************************************
  * login.js - ZENITH NEET CBT
- * Candidate session isolation + same-device re-login support.
- *
- * - Always show login form; do not auto-route using an old session.
- * - Persist a browser-level deviceId in localStorage so same-browser
- *   re-login/refresh can safely resume while other devices are blocked.
- * - Keep the currently signed-in candidate in sessionStorage
- *   (isolated per browser tab).
- * - Keep submitted/result data candidate + exam-window scoped
- *   in localStorage.
- * - Never delete another candidate's saved attempt or result.
+ * - Always clears stale browser submitted/result flags on fresh login
+ * - Server (Google Sheet) is the single source of truth
+ * - Persists browser deviceId and isolates active session in sessionStorage
  ************************************************************/
 'use strict';
 
@@ -63,15 +56,13 @@ function getOrCreateDeviceId() {
 
 function togglePassword() {
   const field = document.getElementById('pwd');
-
   if (!field) return;
-
   field.type = field.type === 'password' ? 'text' : 'password';
 }
 
-function clearLegacyGlobalSessionKeys() {
-  // Compatibility cleanup only.
-  // Do not clear candidate-scoped keys or DEVICE_ID_KEY.
+function clearStaleSubmittedFlags(candidateId) {
+  const cid = String(candidateId || '').trim();
+  const encodedCid = encodeURIComponent(cid);
 
   [
     'neet_candidate',
@@ -84,22 +75,30 @@ function clearLegacyGlobalSessionKeys() {
     'candidateEmail',
     'neet_pending_submission'
   ].forEach(key => {
-    try {
-      localStorage.removeItem(key);
-    } catch (e) {}
+    try { localStorage.removeItem(key); } catch (e) {}
   });
+
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (
+        k.startsWith('neet_submitted_') ||
+        k.startsWith('neet_result_')
+      ) {
+        if (!cid || k.includes('_' + encodedCid + '_') || k.includes('_' + cid + '_')) {
+          keysToRemove.push(k);
+        }
+      }
+    }
+    keysToRemove.forEach(k => localStorage.removeItem(k));
+  } catch (e) {}
 }
 
-// Kept for compatibility with any existing page that calls this function.
-// This only logs out the current tab.
-// It does not erase server attempts, candidate-specific results,
-// or other candidates' saved exam states.
-
 function startNewAttempt() {
-  sessionStorage.removeItem('neet_candidate');
-
-  clearLegacyGlobalSessionKeys();
-
+  try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
+  clearStaleSubmittedFlags('');
   location.replace('login.html?v=' + Date.now());
 }
 
@@ -140,29 +139,12 @@ async function postLoginRequest(apiUrl, payload, timeoutMs = 25000) {
 async function login() {
   if (isLoggingIn) return;
 
-  const fullName = String(
-    document.getElementById('fullName')?.value || ''
-  ).trim();
-
-  const phone = String(
-    document.getElementById('phone')?.value || ''
-  ).trim();
-
-  const email = String(
-    document.getElementById('email')?.value || ''
-  ).trim();
-
-  const candidateId = String(
-    document.getElementById('cid')?.value || ''
-  ).trim();
-
-  const password = String(
-    document.getElementById('pwd')?.value || ''
-  ).trim();
-
-  const apiUrl = String(
-    window.API_URL || window.SCRIPT_URL || ''
-  ).trim();
+  const fullName = String(document.getElementById('fullName')?.value || '').trim();
+  const phone = String(document.getElementById('phone')?.value || '').trim();
+  const email = String(document.getElementById('email')?.value || '').trim();
+  const candidateId = String(document.getElementById('cid')?.value || '').trim();
+  const password = String(document.getElementById('pwd')?.value || '').trim();
+  const apiUrl = String(window.API_URL || window.SCRIPT_URL || '').trim();
 
   if (!fullName || !phone || !email || !candidateId || !password) {
     setMsg('Please fill in all fields.');
@@ -174,12 +156,11 @@ async function login() {
     return;
   }
 
+  // Clear any leftover browser submitted flags for this candidate before login
+  clearStaleSubmittedFlags(candidateId);
+
   isLoggingIn = true;
-
-  if (loginBtn) {
-    loginBtn.disabled = true;
-  }
-
+  if (loginBtn) loginBtn.disabled = true;
   setMsg('Verifying candidate details...', true);
 
   try {
@@ -197,7 +178,6 @@ async function login() {
 
     let { response, data } = await postLoginRequest(apiUrl, payload);
 
-    // Retry once if a transient redirect returned the GET health-check payload.
     if (response.ok && data && data.message === 'Secure NEET CBT API running' && !data.token) {
       await new Promise(resolve => setTimeout(resolve, 500));
       ({ response, data } = await postLoginRequest(apiUrl, payload));
@@ -205,30 +185,17 @@ async function login() {
 
     if (!response.ok || data.ok === false || !data.token) {
       if (data && data.message === 'Secure NEET CBT API running' && !data.token) {
-        throw new Error(
-          'Login request was redirected as GET. Please check the deployed Apps Script URL in config.js.'
-        );
+        throw new Error('Login request was redirected as GET. Please check the deployed Apps Script URL in config.js.');
       }
-
-      throw new Error(
-        data.error || data.message || 'Login failed.'
-      );
+      throw new Error(data.error || data.message || 'Login failed.');
     }
 
-    const verifiedCandidateId = String(
-      data.candidateId || candidateId
-    ).trim();
-
+    const verifiedCandidateId = String(data.candidateId || candidateId).trim();
     if (verifiedCandidateId !== candidateId) {
-      throw new Error(
-        'Candidate ID returned by server does not match the entered ID.'
-      );
+      throw new Error('Candidate ID returned by server does not match the entered ID.');
     }
 
-    // Remove obsolete shared flags from the old implementation.
-    // Candidate-specific keys and deviceId are intentionally retained.
-
-    clearLegacyGlobalSessionKeys();
+    clearStaleSubmittedFlags(verifiedCandidateId);
 
     const candidateSession = {
       token: String(data.token),
@@ -239,37 +206,19 @@ async function login() {
       deviceId: deviceId
     };
 
-    // sessionStorage is scoped to this browser tab,
-    // unlike localStorage.
+    sessionStorage.setItem('neet_candidate', JSON.stringify(candidateSession));
 
-    sessionStorage.setItem(
-      'neet_candidate',
-      JSON.stringify(candidateSession)
-    );
-
-    setMsg(
-      'Login successful. Opening instructions...',
-      true
-    );
-
-    location.replace('instructions.html?v=20261123a');
+    setMsg('Login successful. Opening instructions...', true);
+    location.replace('instructions.html?v=20261124b');
 
   } catch (error) {
-    setMsg(
-      error && error.message
-        ? error.message
-        : 'Login failed. Please try again.'
-    );
-
+    try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
+    setMsg(error && error.message ? error.message : 'Login failed. Please try again.');
     isLoggingIn = false;
-
-    if (loginBtn) {
-      loginBtn.disabled = false;
-    }
+    if (loginBtn) loginBtn.disabled = false;
   }
 }
 
-// Allow pressing Enter inside any login input to trigger login.
 document.querySelectorAll('.form input').forEach(input => {
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') {
