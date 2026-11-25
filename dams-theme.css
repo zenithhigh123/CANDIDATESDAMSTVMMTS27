@@ -17,6 +17,10 @@
   --dams-muted: #5d6480;
 }
 
+* {
+  font-family: "Times New Roman", Times, serif !important;
+}
+
 body {
   background: var(--dams-bg) fixed !important;
   color: var(--dams-text);
