@@ -21,6 +21,7 @@
 
     * {
       box-sizing: border-box;
+      font-family: "Times New Roman", Times, serif !important;
     }
 
     html,
@@ -261,7 +262,7 @@
       overflow-wrap: anywhere;
     }
 
-    /* ================= TACTILE 3D RESULT PORTAL SECTION ================= */
+    /* ================= TACTILE 3D OTHER PORTALS SECTION ================= */
     .result-portal-section {
       margin-top: 14px;
       padding-top: 14px;
@@ -278,6 +279,12 @@
       margin-bottom: 9px;
     }
 
+    .portal-links-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
     .btn-result-portal {
       position: relative;
       overflow: hidden;
@@ -286,14 +293,14 @@
       justify-content: center;
       gap: 10px;
       width: 100%;
-      min-height: 50px;
+      min-height: 48px;
       padding: 10px 18px;
       border: 1.5px solid rgba(74, 38, 106, .34);
       border-radius: 12px;
       background: var(--dams-res-grad);
       color: var(--dams-indigo);
       text-decoration: none;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 900;
       letter-spacing: .03em;
       cursor: pointer;
@@ -384,7 +391,7 @@
       border-top: 1px solid rgba(74, 38, 106, .18);
       color: #3d3554;
       text-align: center;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 800;
       letter-spacing: .04em;
       line-height: 1.5;
@@ -554,19 +561,31 @@
 
     </div>
 
-    <!-- Tactile 3D Button to Result & Analytics Portal -->
+    <!-- Links to Other Two Login Portals -->
     <div class="result-portal-section">
-      <div class="result-portal-hint">Already attended the exam?</div>
-      <a
-        id="resultPortalBtn"
-        class="btn-result-portal"
-        href="https://admindamstvmmts27.pages.dev"
-        aria-label="Open Result and Answer Key Portal"
-      >
-        <span class="res-btn-badge">📊</span>
-        <span>VIEW RESULTS &amp; ANSWER KEY</span>
-        <span class="res-btn-arrow">→</span>
-      </a>
+      <div class="result-portal-hint">Switch to Other Portals</div>
+      <div class="portal-links-stack">
+        <a
+          id="resultPortalBtn"
+          class="btn-result-portal"
+          href="https://admindamstvmmts27.pages.dev/"
+          aria-label="Go to Result Login Portal"
+        >
+          <span class="res-btn-badge">📊</span>
+          <span>GO TO RESULT LOGIN</span>
+          <span class="res-btn-arrow">→</span>
+        </a>
+        <a
+          id="answerKeyPortalBtn"
+          class="btn-result-portal"
+          href="https://dams-answer-key.pages.dev/"
+          aria-label="Go to Answer Key Login Portal"
+        >
+          <span class="res-btn-badge">🔑</span>
+          <span>GO TO ANSWER KEY LOGIN</span>
+          <span class="res-btn-arrow">→</span>
+        </a>
+      </div>
     </div>
 
   </main>
@@ -575,12 +594,12 @@
   <script src="config.js?v=20261124b"></script>
   <script src="login.js?v=20261124b"></script>
 
-  <!-- Tactile Ripple + Haptic Feedback for Login & Result Portal Buttons -->
+  <!-- Tactile Ripple + Haptic Feedback for Login & Portal Buttons -->
   <script>
     (function () {
       'use strict';
       document.addEventListener('pointerdown', function (e) {
-        const btn = e.target.closest('#loginBtn, #resultPortalBtn');
+        const btn = e.target.closest('#loginBtn, #resultPortalBtn, #answerKeyPortalBtn');
         if (!btn || btn.disabled) return;
         if (navigator.vibrate) {
           try { navigator.vibrate(12); } catch (err) {}
