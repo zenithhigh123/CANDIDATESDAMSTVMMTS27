@@ -28,7 +28,7 @@ html {
 
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
+  font-family: "Times New Roman", Times, serif !important;
   background: var(--bg);
   color: var(--text);
 }
