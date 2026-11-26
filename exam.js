@@ -1,22 +1,29 @@
 /***********************
- * exam.js - SECURE SERVER-SCORED VERSION
- * - Server (Google Sheet) is authoritative for submitted status & fresh attempts
- * - Automatically resets local answers if admin cleared Google Sheet attempt
- * - Redirects cleanly to login.html if token was deleted/invalidated
+ * exam.js - SECURE CLOUDFLARE KV + SERVER-SCORED VERSION
+ * - Fetches questions from /api/exam-start (time-locked & token-locked)
+ * - Renders protected clinical images on <canvas> with DAMS watermark
+ * - Blocks right-click, copy, save, print, and DevTools shortcuts
+ * - Scores server-side via /api/exam-submit & syncs to Google Sheets
  ***********************/
 
 'use strict';
 
+/* Anti-Copy / Anti-Save Lock */
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && ['c', 's', 'p', 'u', 'a'].includes(k)) e.preventDefault();
+  if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(k))) e.preventDefault();
+});
+
 function safeParse(s) {
-  try {
-    return JSON.parse(s);
-  } catch (e) {
-    return null;
-  }
+  try { return JSON.parse(s); } catch (e) { return null; }
 }
 
 const cand = safeParse(sessionStorage.getItem('neet_candidate') || '');
 const activeCandidateId = String(cand?.candidateId || cand?.id || '').trim();
+const USE_KV_EXAM = window.USE_KV_EXAM === true;
+const ACTIVE_EXAM_ID = String(window.EXAM_ID || 'MTS03').trim();
 
 function candidateWindowStorageKey(prefix, candidateId) {
   const cid = encodeURIComponent(String(candidateId || '').trim());
@@ -29,7 +36,7 @@ const SUBMITTED_KEY = candidateWindowStorageKey('neet_submitted', activeCandidat
 const RESULT_KEY = candidateWindowStorageKey('neet_result', activeCandidateId);
 
 if (!cand || !cand.token || !activeCandidateId) {
-  location.replace('login.html?v=20261124b');
+  location.replace('login.html?v=20261126a');
   throw new Error('Candidate session missing; redirecting to login.');
 }
 
@@ -37,6 +44,8 @@ let Q = [];
 let totalQ = 0;
 let state = null;
 let submitted = false;
+let mediaToken = '';
+const IMG_CACHE = new Map();
 
 let serverEndsAtMs = 0;
 let serverStartedAtMs = 0;
@@ -48,27 +57,20 @@ let lastViolationAt = 0;
 let authoritativeViolationCount = 0;
 let timerIntervalId = null;
 
-function suppressViolations(ms = 2500) {
-  suppressVioUntil = Date.now() + ms;
-}
+/* Watermark logo for protected clinical image canvas */
+const EXAM_WM_IMG = new Image();
+EXAM_WM_IMG.src = 'IMG_4060.jpeg';
 
-function canCountViolation() {
-  return Date.now() > suppressVioUntil;
-}
-
+function suppressViolations(ms = 2500) { suppressVioUntil = Date.now() + ms; }
+function canCountViolation() { return Date.now() > suppressVioUntil; }
 const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 function formatIndianTime(dateOrMs = Date.now()) {
   const d = typeof dateOrMs === 'number' ? new Date(dateOrMs) : dateOrMs;
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: true
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
   }).formatToParts(d);
   const get = t => parts.find(p => p.type === t)?.value || '';
   return `${get('day')}-${get('month')}-${get('year')} ${get('hour')}:${get('minute')}:${get('second')} ${(get('dayPeriod') || '').toUpperCase()}`;
@@ -100,7 +102,6 @@ if (examEndEl) {
 
 const elTime = document.getElementById('timeLeft');
 const elVio = document.getElementById('vio');
-
 const pal = document.getElementById('pal');
 const qTitle = document.getElementById('qTitle');
 const qText = document.getElementById('qText');
@@ -122,7 +123,7 @@ function buildStateKey() {
   const cid = String(cand?.candidateId || cand?.id || 'guest');
   const startMs = Number.isFinite(window.EXAM_START_MS) ? window.EXAM_START_MS : 0;
   const endMs = Number.isFinite(window.EXAM_END_MS) ? window.EXAM_END_MS : 0;
-  return `neet_exam_state_${cid}_${startMs}_${endMs}`;
+  return `neet_exam_state_${ACTIVE_EXAM_ID}_${cid}_${startMs}_${endMs}`;
 }
 
 const KEY = buildStateKey();
@@ -140,33 +141,12 @@ function defaultState() {
 
 function save() {
   if (!state) return;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch (e) {
-    console.warn('Could not save exam state locally:', e);
-  }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
 }
 
-function pad2(n) {
-  return String(n).padStart(2, '0');
-}
+function pad2(n) { return String(n).padStart(2, '0'); }
 
-function resolveQuestionImageUrl(imageValue) {
-  const raw = String(imageValue ?? '').trim();
-  if (!raw) return '';
-  if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
-  if (raw.startsWith('//')) return `${window.location.protocol}${raw}`;
-
-  let clean = raw.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
-  if (clean.startsWith('/')) return new URL(clean, window.location.origin).href;
-  if (!clean.includes('/')) clean = `images/${clean}`;
-  return new URL(`/${clean.replace(/^\/+/, '')}`, window.location.origin).href;
-}
-
-async function postAPI(payload, options = {}) {
-  const API_URL = window.API_URL || window.EXAM_API_URL || '';
-  if (!API_URL) throw new Error('API_URL not set in config.js');
-
+async function postJson(url, payload, options = {}) {
   const ctrl = new AbortController();
   const timeoutMs = Number(options.timeoutMs) || 30000;
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -174,29 +154,24 @@ async function postAPI(payload, options = {}) {
   try {
     const fetchOptions = {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: { 'Content-Type': options.contentType || 'application/json' },
       body: JSON.stringify(payload),
       cache: 'no-store',
       signal: ctrl.signal
     };
     if (options.keepalive === true) fetchOptions.keepalive = true;
 
-    const res = await fetch(API_URL, fetchOptions);
+    const res = await fetch(url, fetchOptions);
     const txt = await res.text();
-    let data;
-    try {
-      data = JSON.parse(txt);
-    } catch (e) {
-      throw new Error('Apps Script returned an invalid response. Check the web-app deployment.');
-    }
-
+    const data = safeParse(txt);
+    if (!data) throw new Error('Server returned an invalid response.');
     if (!res.ok || data.ok === false) {
       throw new Error(data.error || data.message || ('HTTP ' + res.status));
     }
     return data;
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      throw new Error('The server took too long to respond. Check your internet connection and retry.');
+      throw new Error('The server took too long to respond. Please check your internet connection and retry.');
     }
     throw err;
   } finally {
@@ -204,10 +179,15 @@ async function postAPI(payload, options = {}) {
   }
 }
 
+async function postGAS(payload, options = {}) {
+  const API_URL = window.API_URL || window.EXAM_API_URL || '';
+  if (!API_URL) throw new Error('API_URL not set in config.js');
+  return postJson(API_URL, payload, Object.assign({ contentType: 'text/plain;charset=utf-8' }, options));
+}
+
 function loadLocalState() {
   let loaded = safeParse(localStorage.getItem(KEY) || '');
 
-  // If the server issued a brand-new attempt (e.g. after admin deleted sheet rows), discard old local state
   if (
     !loaded ||
     typeof loaded !== 'object' ||
@@ -240,7 +220,6 @@ function loadLocalState() {
 
   state = loaded;
   save();
-
   try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 }
 
@@ -261,18 +240,6 @@ function scrollToQuestionTop() {
     const targetY = window.scrollY + qTitle.getBoundingClientRect().top - stickyOffset - 12;
     window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
   });
-}
-
-function preloadNextQuestionImage() {
-  if (!state || !Q.length) return;
-  const next = Q[state.current + 1];
-  if (!next || !next.image) return;
-  const imageUrl = resolveQuestionImageUrl(next.image);
-  if (!imageUrl) return;
-  const preloader = new Image();
-  preloader.decoding = 'async';
-  if ('fetchPriority' in preloader) preloader.fetchPriority = 'low';
-  preloader.src = imageUrl;
 }
 
 function renderPalette() {
@@ -325,6 +292,94 @@ if (imgFullBtn) {
   });
 }
 
+async function fetchProtectedImageDataUrl(imageKey) {
+  if (IMG_CACHE.has(imageKey)) return IMG_CACHE.get(imageKey);
+  const res = await fetch(`/api/exam-image?key=${encodeURIComponent(imageKey)}`, {
+    headers: { 'Authorization': 'Bearer ' + mediaToken },
+    cache: 'no-store'
+  });
+  if (!res.ok) throw new Error('Image unavailable');
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+
+  return await new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+
+      // Subtle DAMS watermark overlay on clinical image
+      if (EXAM_WM_IMG.complete && EXAM_WM_IMG.naturalWidth > 0) {
+        const wmW = canvas.width * 0.55;
+        const wmH = (EXAM_WM_IMG.naturalHeight / EXAM_WM_IMG.naturalWidth) * wmW;
+        ctx.save();
+        ctx.globalAlpha = 0.14;
+        ctx.drawImage(EXAM_WM_IMG, (canvas.width - wmW) / 2, (canvas.height - wmH) / 2, wmW, wmH);
+        ctx.restore();
+      }
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      URL.revokeObjectURL(objUrl);
+      IMG_CACHE.set(imageKey, dataUrl);
+      resolve(dataUrl);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objUrl);
+      reject(new Error('Image decode failed'));
+    };
+    img.src = objUrl;
+  });
+}
+
+async function renderQuestionImage(q) {
+  if (!qImgWrap) return;
+  qImgWrap.innerHTML = '';
+
+  const imgKey = String(q.imageKey || '').trim();
+  const legacyImg = String(q.image || '').trim();
+
+  if (USE_KV_EXAM && imgKey) {
+    const status = document.createElement('div');
+    status.className = 'media-status';
+    status.style.display = 'block';
+    status.textContent = 'Loading protected clinical image...';
+    qImgWrap.appendChild(status);
+
+    try {
+      const dataUrl = await fetchProtectedImageDataUrl(imgKey);
+      if (!Q[state.current] || String(Q[state.current].id) !== String(q.id)) return;
+      qImgWrap.innerHTML = '';
+      const img = document.createElement('img');
+      img.alt = 'Question image';
+      img.title = 'Tap to zoom';
+      img.draggable = false;
+      img.src = dataUrl;
+      img.addEventListener('click', () => openImgModal(dataUrl));
+      qImgWrap.appendChild(img);
+    } catch {
+      status.textContent = 'Question image could not be loaded.';
+    }
+  } else if (legacyImg) {
+    const img = document.createElement('img');
+    img.alt = 'Question image';
+    img.title = 'Tap to zoom';
+    img.src = legacyImg;
+    img.addEventListener('click', () => openImgModal(legacyImg));
+    qImgWrap.appendChild(img);
+  }
+}
+
+function preloadNextQuestionImage() {
+  if (!USE_KV_EXAM || !state || !Q.length) return;
+  const next = Q[state.current + 1];
+  if (next && next.imageKey && !IMG_CACHE.has(next.imageKey)) {
+    fetchProtectedImageDataUrl(next.imageKey).catch(() => {});
+  }
+}
+
 function setAnswer(qid, optionId) {
   if (!state) return;
   state.answers[qid] = String(optionId).toUpperCase();
@@ -354,23 +409,7 @@ function render() {
   if (qTitle) qTitle.textContent = `Question ${state.current + 1} of ${totalQ}`;
   if (qText) qText.textContent = q.question || '';
 
-  if (qImgWrap) {
-    qImgWrap.innerHTML = '';
-    if (q.image) {
-      const img = document.createElement('img');
-      const requestedImage = String(q.image).trim();
-      const imageUrl = resolveQuestionImageUrl(requestedImage);
-      img.alt = 'Question image';
-      img.title = 'Tap to zoom';
-      img.loading = 'eager';
-      img.decoding = 'async';
-      if ('fetchPriority' in img) img.fetchPriority = 'high';
-      img.addEventListener('click', () => openImgModal(imageUrl));
-      img.addEventListener('error', () => { img.alt = 'Question image could not be loaded'; }, { once: true });
-      img.src = imageUrl;
-      qImgWrap.appendChild(img);
-    }
-  }
+  renderQuestionImage(q);
 
   if (opts) {
     opts.innerHTML = '';
@@ -446,28 +485,6 @@ if (submitBtn) {
   });
 }
 
-async function postViolation(type, details = '') {
-  if (!attemptReady || !state) return;
-  try {
-    const data = await postAPI({
-      action: 'violation',
-      token: cand.token,
-      candidateId: cand.candidateId || cand.id || '',
-      type: type,
-      details: details
-    }, { timeoutMs: 12000, keepalive: true });
-
-    if (Number.isFinite(Number(data.violationCount))) {
-      authoritativeViolationCount = Math.max(authoritativeViolationCount, Number(data.violationCount));
-      state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount);
-    }
-    save();
-    if (elVio) elVio.textContent = String(state.violations || 0);
-  } catch (err) {
-    console.warn('Violation log failed:', err);
-  }
-}
-
 function addViolation(reason) {
   if (!canCountViolation() || !state || !attemptReady || submitted) return;
   const now = Date.now();
@@ -477,11 +494,15 @@ function addViolation(reason) {
   state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount) + 1;
   save();
   if (elVio) elVio.textContent = String(state.violations);
-  postViolation(reason, `Visibility/focus event during exam. Local count=${state.violations}`);
 
-  if (window.PROCTOR_BLUR === true) {
-    document.body.classList.add('proctor-blur');
-    setTimeout(() => document.body.classList.remove('proctor-blur'), 1500);
+  if (!USE_KV_EXAM) {
+    postGAS({
+      action: 'violation',
+      token: cand.token,
+      candidateId: activeCandidateId,
+      type: reason,
+      details: `Local count=${state.violations}`
+    }, { timeoutMs: 12000, keepalive: true }).catch(() => {});
   }
 }
 
@@ -511,19 +532,31 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
   [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
 
   try {
-    const data = await postAPI({
-      action: 'submit',
-      token: cand.token,
-      candidateId: cand.candidateId || cand.id || '',
-      answers: state.answers || {},
-      marked: state.marked || {},
-      reason: reason,
-      isAuto: !!isAuto,
-      userAgent: navigator.userAgent || ''
-    }, { timeoutMs: 30000 });
-
-    if (data.candidateId && String(data.candidateId).trim() !== activeCandidateId) {
-      throw new Error('Server returned a result for a different candidate.');
+    let data;
+    if (USE_KV_EXAM) {
+      data = await postJson('/api/exam-submit', {
+        token: cand.token,
+        mediaToken: mediaToken,
+        candidateId: activeCandidateId,
+        examId: ACTIVE_EXAM_ID,
+        answers: state.answers || {},
+        marked: state.marked || {},
+        violations: state.violations || 0,
+        reason: reason,
+        isAuto: !!isAuto,
+        userAgent: navigator.userAgent || ''
+      }, { timeoutMs: 35000 });
+    } else {
+      data = await postGAS({
+        action: 'submit',
+        token: cand.token,
+        candidateId: activeCandidateId,
+        answers: state.answers || {},
+        marked: state.marked || {},
+        reason: reason,
+        isAuto: !!isAuto,
+        userAgent: navigator.userAgent || ''
+      }, { timeoutMs: 30000 });
     }
 
     const result = {
@@ -537,9 +570,7 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
       unattempted: data.unattempted,
       totalQuestions: data.totalQuestions,
       timeTakenSec: data.timeTakenSec,
-      violations: data.violations !== undefined
-        ? data.violations
-        : (data.violationCount !== undefined ? data.violationCount : (state.violations || 0)),
+      violations: data.violations !== undefined ? data.violations : (state.violations || 0),
       startedAt: data.startedAt || formatIndianTime(serverStartedAtMs),
       endedAt: data.endedAt || formatIndianTime(Date.now())
     };
@@ -551,7 +582,7 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
     try { localStorage.removeItem(KEY); } catch (e) {}
     try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 
-    location.replace('result.html?v=20261124b');
+    location.replace('result.html?v=20261126a');
   } catch (err) {
     alert('Submission failed: ' + (err && err.message ? err.message : err));
     submitted = false;
@@ -561,43 +592,43 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
 
 async function init() {
   if (qTitle) qTitle.textContent = 'Loading questions…';
-  if (qText) qText.textContent = 'Please wait. Your examination is being prepared.';
+  if (qText) qText.textContent = 'Please wait. Your secure examination is being prepared.';
 
   try {
-    const data = await postAPI({
-      action: 'startExam',
-      token: cand.token,
-      candidateId: cand.candidateId || cand.id || ''
-    }, { timeoutMs: 45000 });
+    let data;
+    if (USE_KV_EXAM) {
+      data = await postJson('/api/exam-start', {
+        token: cand.token,
+        candidateId: activeCandidateId,
+        examId: ACTIVE_EXAM_ID
+      }, { timeoutMs: 45000 });
+    } else {
+      data = await postGAS({
+        action: 'startExam',
+        token: cand.token,
+        candidateId: activeCandidateId
+      }, { timeoutMs: 45000 });
+    }
 
     if (data.alreadySubmitted) {
-      if (data.candidateId && String(data.candidateId).trim() !== activeCandidateId) {
-        throw new Error('Server returned a submitted result for a different candidate.');
-      }
-
       const priorResult = Object.assign({}, data, {
         candidateId: data.candidateId || activeCandidateId,
         name: data.name || cand.name || '',
         email: data.email || cand.email || '',
         phone: data.phone || cand.phone || ''
       });
-
       localStorage.setItem(SUBMITTED_KEY, 'yes');
       localStorage.setItem(RESULT_KEY, JSON.stringify(priorResult));
       localStorage.setItem('neet_result', JSON.stringify(priorResult));
-
-      location.replace('result.html?v=20261124b');
+      location.replace('result.html?v=20261126a');
       return;
-    }
-
-    if (data.candidateId && String(data.candidateId).trim() !== activeCandidateId) {
-      throw new Error('Server returned an exam attempt for a different candidate.');
     }
 
     if (!Array.isArray(data.questions) || !data.questions.length) {
       throw new Error('No questions were returned by the secure question service.');
     }
 
+    mediaToken = String(data.mediaToken || '');
     Q = data.questions;
     totalQ = Q.length;
 
@@ -622,17 +653,13 @@ async function init() {
     if (timerIntervalId) clearInterval(timerIntervalId);
     timerIntervalId = setInterval(updateTimer, 1000);
     render();
-
   } catch (err) {
     console.error('Exam initialization failed:', err);
     const errMsg = String(err && err.message ? err.message : err);
 
-    // If token was removed/expired in Google Sheet, cleanly return to login page
     if (/invalid token|expired|revoked|session is no longer active/i.test(errMsg)) {
       try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
-      try { localStorage.removeItem(SUBMITTED_KEY); } catch (e) {}
-      try { localStorage.removeItem(RESULT_KEY); } catch (e) {}
-      location.replace('login.html?v=20261124b');
+      location.replace('login.html?v=20261126a');
       return;
     }
 
