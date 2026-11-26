@@ -53,7 +53,6 @@
       font-family: "Times New Roman", Times, serif !important;
     }
 
-    /* Semi-transparent Frosted Glass Login Card */
     .login-container {
       width: min(520px, 100%) !important;
       max-width: 520px !important;
@@ -67,14 +66,13 @@
       padding: 28px clamp(22px, 4vw, 42px) 22px;
       border: 1px solid rgba(255, 255, 255, .62);
       border-radius: 22px;
-      background: rgba(255, 255, 255, 0.74);
+      background: rgba(255, 255, 255, 0.76);
       box-shadow: 0 24px 65px rgba(18, 10, 44, .36);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
       text-align: left;
     }
 
-    /* DAMS Trivandrum Logo */
     .logo {
       display: block !important;
       width: min(100%, 380px);
@@ -90,7 +88,6 @@
       mix-blend-mode: multiply;
     }
 
-    /* Candidate portal label */
     .login-container::before {
       content: "CANDIDATE PORTAL";
       display: block;
@@ -106,7 +103,6 @@
       letter-spacing: .16em;
     }
 
-    /* Institution name */
     .inst-name {
       margin: 0;
       color: var(--dams-indigo);
@@ -119,7 +115,7 @@
     }
 
     .title {
-      margin: 8px 0 22px;
+      margin: 8px 0 20px;
       color: #3b3254;
       font-size: 14px;
       line-height: 1.5;
@@ -127,7 +123,6 @@
       text-align: center;
     }
 
-    /* Login form */
     .form {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -143,7 +138,7 @@
       border: 1px solid rgba(74, 38, 106, .30);
       border-radius: 10px;
       padding: 0 13px;
-      background: rgba(255, 255, 255, 0.86);
+      background: rgba(255, 255, 255, 0.88);
       color: #161d38;
       font: inherit;
       font-size: 14px;
@@ -164,7 +159,6 @@
       color: #6b6482;
     }
 
-    /* Password field */
     .password-box {
       position: relative;
       grid-column: 1 / -1;
@@ -201,7 +195,6 @@
       background: rgba(142, 33, 104, .12);
     }
 
-    /* Tactile 3D Login button */
     .form > button {
       grid-column: 1 / -1;
       position: relative;
@@ -260,6 +253,19 @@
       font-size: 13px;
       font-weight: 700;
       overflow-wrap: anywhere;
+    }
+
+    .exam-notice-box {
+      grid-column: 1 / -1;
+      margin-top: 4px;
+      background: rgba(254, 242, 242, 0.92);
+      border: 1px solid #fecaca;
+      border-left: 4px solid #b91c1c;
+      color: #7f1d1d;
+      padding: 10px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.5;
     }
 
     /* ================= TACTILE 3D OTHER PORTALS SECTION ================= */
@@ -361,7 +367,6 @@
       transform: translateX(3px);
     }
 
-    /* Ripple wave */
     .dams-ripple {
       position: absolute;
       border-radius: 50%;
@@ -382,7 +387,6 @@
       }
     }
 
-    /* Footer */
     .login-container::after {
       content: "Powered by ZENITH HIGH";
       display: block;
@@ -397,7 +401,6 @@
       line-height: 1.5;
     }
 
-    /* Mobile responsive design */
     @media (max-width: 760px) {
       body {
         padding: 18px 13px;
@@ -420,14 +423,8 @@
         margin: 0 auto 16px;
       }
 
-      .inst-name {
-        font-size: 23px;
-      }
-
-      .title {
-        margin: 8px 0 18px;
-        font-size: 13px;
-      }
+      .inst-name { font-size: 23px; }
+      .title { margin: 8px 0 18px; font-size: 13px; }
 
       .form {
         grid-template-columns: 1fr;
@@ -436,7 +433,8 @@
 
       .password-box,
       .form > button,
-      #msg {
+      #msg,
+      .exam-notice-box {
         grid-column: 1;
       }
 
@@ -448,27 +446,13 @@
     }
 
     @media (max-width: 360px) {
-      .login-container {
-        padding: 22px 15px 18px;
-      }
-
-      .inst-name {
-        font-size: 21px;
-      }
-
-      .logo {
-        width: min(100%, 290px);
-        max-height: 90px;
-      }
+      .login-container { padding: 22px 15px 18px; }
+      .inst-name { font-size: 21px; }
+      .logo { width: min(100%, 290px); max-height: 90px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      *,
-      *::before,
-      *::after {
-        transition: none !important;
-        animation: none !important;
-      }
+      *, *::before, *::after { transition: none !important; animation: none !important; }
     }
   </style>
 </head>
@@ -477,24 +461,20 @@
 
   <main class="login-container">
 
-    <!-- DAMS Logo -->
     <img
       src="IMG_4060.jpeg"
       class="logo"
       alt="DAMS Trivandrum Logo"
     >
 
-    <!-- Institution Name -->
     <h2 class="inst-name">
       NEET PG / INICET
     </h2>
 
-    <!-- Exam Title -->
     <h3 class="title">
       MOCK TEST SERIES Login
     </h3>
 
-    <!-- Login Form -->
     <div class="form">
 
       <input
@@ -516,9 +496,9 @@
       <input
         type="email"
         id="email"
-        placeholder="Email"
+        placeholder="Registered Gmail (@gmail.com)"
         autocomplete="email"
-        aria-label="Email"
+        aria-label="Registered Gmail Address"
       >
 
       <input
@@ -533,7 +513,7 @@
         <input
           type="password"
           id="pwd"
-          placeholder="Password"
+          placeholder="Password (from your first attended exam)"
           autocomplete="current-password"
           aria-label="Password"
         >
@@ -558,6 +538,13 @@
         role="status"
         aria-live="polite"
       ></p>
+
+      <div class="exam-notice-box">
+        <strong>Important Instructions (Read Carefully):</strong><br>
+        • <strong>Enter Correct Gmail Every Time:</strong> Type your exact <strong>@gmail.com</strong> address carefully for every exam. Entering a wrong or different email will permanently block access to your <strong>Results &amp; Answer Keys</strong>.<br>
+        • <strong>Single Attempt Only:</strong> Each exam can be attempted only <strong>once</strong> per email.<br>
+        • <strong>First Password &amp; Device Lock:</strong> The password and device used for your first attended exam will be permanently stored and locked for all future exams, results, and answer keys.
+      </div>
 
     </div>
 
@@ -590,11 +577,9 @@
 
   </main>
 
-  <!-- Load config first, then login logic -->
-  <script src="config.js?v=20261124b"></script>
-  <script src="login.js?v=20261124b"></script>
+  <script src="config.js?v=20261126a"></script>
+  <script src="login.js?v=20261126a"></script>
 
-  <!-- Tactile Ripple + Haptic Feedback for Login & Portal Buttons -->
   <script>
     (function () {
       'use strict';
