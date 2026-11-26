@@ -1,8 +1,9 @@
 /************************************************************
  * login.js - ZENITH NEET CBT
- * - Always clears stale browser submitted/result flags on fresh login
+ * - Enforces valid @gmail.com email entry
+ * - Persistent Device ID stored in both localStorage + IndexedDB
+ * - Clears stale submitted flags on fresh login
  * - Server (Google Sheet) is the single source of truth
- * - Persists browser deviceId and isolates active session in sessionStorage
  ************************************************************/
 'use strict';
 
@@ -25,33 +26,71 @@ function safeParse(value) {
   }
 }
 
+function isValidGmail(email) {
+  return /^[a-z0-9._%+-]+@gmail\.com$/.test(String(email || '').trim().toLowerCase());
+}
+
 function generateDeviceId() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const arr = new Uint8Array(24);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
   }
   return 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 12);
 }
 
-function getOrCreateDeviceId() {
+function openExamDeviceIdb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ZenithExamDeviceStore', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('meta');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function readExamIdbDeviceId() {
   try {
-    let id = String(localStorage.getItem(DEVICE_ID_KEY) || '').trim();
-    if (!id) {
-      id = generateDeviceId();
-      localStorage.setItem(DEVICE_ID_KEY, id);
-    }
-    return id;
+    const db = await openExamDeviceIdb();
+    return await new Promise(res => {
+      const tx = db.transaction('meta', 'readonly');
+      const r = tx.objectStore('meta').get('did');
+      r.onsuccess = () => res(r.result || null);
+      r.onerror = () => res(null);
+    });
   } catch (e) {
-    try {
-      let id = String(sessionStorage.getItem(DEVICE_ID_KEY) || '').trim();
-      if (!id) {
-        id = generateDeviceId();
-        sessionStorage.setItem(DEVICE_ID_KEY, id);
-      }
-      return id;
-    } catch (err) {
-      return generateDeviceId();
-    }
+    return null;
   }
+}
+
+async function saveExamIdbDeviceId(val) {
+  try {
+    const db = await openExamDeviceIdb();
+    const tx = db.transaction('meta', 'readwrite');
+    tx.objectStore('meta').put(val, 'did');
+  } catch (e) {}
+}
+
+async function getOrCreateDeviceId() {
+  let id = '';
+  try {
+    id = String(localStorage.getItem(DEVICE_ID_KEY) || '').trim();
+  } catch (e) {}
+
+  const idbId = await readExamIdbDeviceId();
+  if (!id && idbId) {
+    id = String(idbId).trim();
+    try { localStorage.setItem(DEVICE_ID_KEY, id); } catch (e) {}
+  }
+
+  if (!id) {
+    id = generateDeviceId();
+    try { localStorage.setItem(DEVICE_ID_KEY, id); } catch (e) {}
+    await saveExamIdbDeviceId(id);
+  } else if (!idbId) {
+    await saveExamIdbDeviceId(id);
+  }
+
+  return id;
 }
 
 function togglePassword() {
@@ -83,10 +122,7 @@ function clearStaleSubmittedFlags(candidateId) {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (!k) continue;
-      if (
-        k.startsWith('neet_submitted_') ||
-        k.startsWith('neet_result_')
-      ) {
+      if (k.startsWith('neet_submitted_') || k.startsWith('neet_result_')) {
         if (!cid || k.includes('_' + encodedCid + '_') || k.includes('_' + cid + '_')) {
           keysToRemove.push(k);
         }
@@ -110,9 +146,7 @@ async function postLoginRequest(apiUrl, payload, timeoutMs = 25000) {
     const response = await fetch(apiUrl, {
       method: 'POST',
       redirect: 'follow',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(payload),
       cache: 'no-store',
       signal: ctrl.signal
@@ -141,7 +175,7 @@ async function login() {
 
   const fullName = String(document.getElementById('fullName')?.value || '').trim();
   const phone = String(document.getElementById('phone')?.value || '').trim();
-  const email = String(document.getElementById('email')?.value || '').trim();
+  const email = String(document.getElementById('email')?.value || '').trim().toLowerCase();
   const candidateId = String(document.getElementById('cid')?.value || '').trim();
   const password = String(document.getElementById('pwd')?.value || '').trim();
   const apiUrl = String(window.API_URL || window.SCRIPT_URL || '').trim();
@@ -151,20 +185,24 @@ async function login() {
     return;
   }
 
+  if (!isValidGmail(email)) {
+    setMsg('Please enter a valid @gmail.com address. Entering a wrong email will permanently block access to your Results & Answer Keys.');
+    return;
+  }
+
   if (!apiUrl) {
     setMsg('API_URL is missing. Please check config.js.');
     return;
   }
 
-  // Clear any leftover browser submitted flags for this candidate before login
   clearStaleSubmittedFlags(candidateId);
 
   isLoggingIn = true;
   if (loginBtn) loginBtn.disabled = true;
-  setMsg('Verifying candidate details...', true);
+  setMsg('Verifying candidate details & device lock...', true);
 
   try {
-    const deviceId = getOrCreateDeviceId();
+    const deviceId = await getOrCreateDeviceId();
 
     const payload = {
       action: 'login',
@@ -202,14 +240,14 @@ async function login() {
       candidateId: verifiedCandidateId,
       name: String(data.name || fullName),
       phone: String(data.phone || phone),
-      email: String(data.email || email),
+      email: String(data.email || email).toLowerCase(),
       deviceId: deviceId
     };
 
     sessionStorage.setItem('neet_candidate', JSON.stringify(candidateSession));
 
     setMsg('Login successful. Opening instructions...', true);
-    location.replace('instructions.html?v=20261124b');
+    location.replace('instructions.html?v=20261126a');
 
   } catch (error) {
     try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
