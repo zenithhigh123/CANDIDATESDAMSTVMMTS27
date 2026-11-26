@@ -1,7 +1,7 @@
 /***********************
  * exam.js - SECURE CLOUDFLARE KV + SERVER-SCORED VERSION
  * - Fetches questions from /api/exam-start (time-locked & token-locked)
- * - Renders protected clinical images on <canvas> with DAMS watermark
+ * - Renders clean protected clinical images via /api/exam-image (no watermark)
  * - Blocks right-click, copy, save, print, and DevTools shortcuts
  * - Scores server-side via /api/exam-submit & syncs to Google Sheets
  ***********************/
@@ -56,10 +56,6 @@ let suppressVioUntil = 0;
 let lastViolationAt = 0;
 let authoritativeViolationCount = 0;
 let timerIntervalId = null;
-
-/* Watermark logo for protected clinical image canvas */
-const EXAM_WM_IMG = new Image();
-EXAM_WM_IMG.src = 'IMG_4060.jpeg';
 
 function suppressViolations(ms = 2500) { suppressVioUntil = Date.now() + ms; }
 function canCountViolation() { return Date.now() > suppressVioUntil; }
@@ -310,16 +306,6 @@ async function fetchProtectedImageDataUrl(imageKey) {
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0);
-
-      // Subtle DAMS watermark overlay on clinical image
-      if (EXAM_WM_IMG.complete && EXAM_WM_IMG.naturalWidth > 0) {
-        const wmW = canvas.width * 0.55;
-        const wmH = (EXAM_WM_IMG.naturalHeight / EXAM_WM_IMG.naturalWidth) * wmW;
-        ctx.save();
-        ctx.globalAlpha = 0.14;
-        ctx.drawImage(EXAM_WM_IMG, (canvas.width - wmW) / 2, (canvas.height - wmH) / 2, wmW, wmH);
-        ctx.restore();
-      }
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
       URL.revokeObjectURL(objUrl);
