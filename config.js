@@ -10,15 +10,15 @@ window.SCRIPT_URL = window.API_URL;
 window.USE_KV_EXAM = true;
 window.EXAM_ID = "MTS03"; // <-- Must match EXAM_ID uploaded from Google Colab & CURRENT_EXAM_ID in Code.gs
 
-window.EXAM_DURATION_MIN = 20;
+window.EXAM_DURATION_MIN = 60;
 window.EXAM_DURATION_SECONDS = 3600;
 window.MARKS_CORRECT = 4;
 window.MARKS_WRONG = -1;
 
 // Display schedule (Cloudflare KV server clock enforces actual lock)
 window.EXAM_TZ = "Asia/Kolkata";
-window.EXAM_START_IST = "2026-11-25T09:00:00+05:30";
-window.EXAM_END_IST   = "2026-12-15T12:30:00+05:30";
+window.EXAM_START_IST = "2026-12-02T10:00:00+05:30";
+window.EXAM_END_IST   = "2026-12-03T10:10:00+05:30";
 window.EXAM_START_MS = Date.parse(window.EXAM_START_IST);
 window.EXAM_END_MS = Date.parse(window.EXAM_END_IST);
 
