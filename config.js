@@ -1,12 +1,13 @@
+// ==============================
+// config.js - SECURE KV + SUPABASE CBT
+// ==============================
+
 // Supabase High-Speed Login Settings
 window.USE_SUPABASE_LOGIN = true;
 window.SUPABASE_URL = "https://vjyharojfcojlcgamzgx.supabase.co";
 window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqeWhhcm9qZmNvamxjZ2Ftemd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTc1MzMsImV4cCI6MjExMTg5MzUzM30.d6sj2pWm06CakQFyjlmGNudSIzjtbtMNubEI4MbhV_s";
 
-// ==============================
-// config.js - SECURE KV CBT
-// ==============================
-
+// Fallback Google Apps Script URL
 window.API_URL =
   "https://script.google.com/macros/s/AKfycbzwgEOh1fYnKiWXXjtYpcX4TS4aPACApijXsh1u5FZIJj-JjMrya9CEM54JqdgjLLW65w/exec";
 window.SCRIPT_URL = window.API_URL;
@@ -57,4 +58,4 @@ window.getExamStatus = function(nowMs = Date.now()) {
   return "open";
 };
 
-window.CACHE_VERSION = "20261126a";
+window.CACHE_VERSION = "20261204a";
