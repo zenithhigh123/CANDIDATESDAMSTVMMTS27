@@ -255,7 +255,7 @@
     <p id="msg"></p>
   </div>
 
-  <script src="config.js?v=20261124b"></script>
+  <script src="config.js?v=20261204a"></script>
 
   <script>
     function safeParse(value) {
@@ -271,11 +271,12 @@
         .replaceAll("'", "&#039;");
     }
 
+    const CACHE_VER = String(window.CACHE_VERSION || "20261204a");
     const cand = safeParse(sessionStorage.getItem("neet_candidate") || "") || {};
     const candidateId = String(cand.candidateId || cand.id || "").trim();
 
     if (!cand.token || !candidateId) {
-      window.location.replace("login.html?v=20261124b");
+      window.location.replace("login.html?v=" + encodeURIComponent(CACHE_VER));
       throw new Error("Login required");
     }
 
@@ -356,44 +357,3 @@
       startBtn.disabled = false;
       msg.textContent = "";
     }
-
-    startBtn.addEventListener("click", function() {
-      if (!window.isWithinExamWindow()) {
-        tick();
-        return;
-      }
-      window.location.replace("exam.html?v=20261124b");
-    });
-
-    document.addEventListener("pointerdown", function(e) {
-      const btn = e.target.closest(".btn");
-      if (!btn || btn.disabled) return;
-      if (navigator.vibrate) {
-        try { navigator.vibrate(10); } catch (err) {}
-      }
-      const rect = btn.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height);
-      const x = (e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2;
-      const y = (e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2;
-      const ripple = document.createElement("span");
-      ripple.className = "dams-ripple";
-      ripple.style.width = size + "px";
-      ripple.style.height = size + "px";
-      ripple.style.left = x + "px";
-      ripple.style.top = y + "px";
-      btn.appendChild(ripple);
-      setTimeout(function() { ripple.remove(); }, 500);
-    }, { passive: true });
-
-    showSchedule();
-    tick();
-    setInterval(tick, 1000);
-
-    history.replaceState(null, "", location.href);
-    window.addEventListener("popstate", function() {
-      history.pushState(null, "", location.href);
-    });
-  </script>
-
-</body>
-</html>
