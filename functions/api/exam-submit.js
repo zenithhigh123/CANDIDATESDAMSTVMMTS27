@@ -1,5 +1,16 @@
 import { verifyMediaToken, jsonResponse } from "../lib/exam-auth.js";
 
+function buildSupabaseHeaders(apiKey) {
+  const headers = {
+    "Content-Type": "application/json",
+    "apikey": apiKey
+  };
+  if (String(apiKey || "").startsWith("eyJ")) {
+    headers["Authorization"] = `Bearer ${apiKey}`;
+  }
+  return headers;
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -73,45 +84,73 @@ export async function onRequestPost({ request, env }) {
     );
     const violations = Math.max(0, Number(body.violations || attempt.violationCount || 0));
 
-    // Sync final scored result to Exam CBT Apps Script -> Google Sheet & Result Portal
-    const gasRes = await fetch(env.EXAM_GAS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({
-        action: "recordKvResult",
-        secret: env.EXAM_SECRET,
-        token,
-        candidateId,
-        examId,
-        score,
-        correct,
-        wrong,
-        unattempted,
-        totalQuestions,
-        timeTakenSec,
-        violations,
-        answersJson: JSON.stringify(cleanAnswers),
-        markedJson: JSON.stringify(body.marked || {}),
-        qOrderJson: JSON.stringify(attempt.questionOrder),
-        startedAtISO: attempt.startedAtISO,
-        submittedAtISO: new Date(nowMs).toISOString(),
-        userAgent: String(body.userAgent || ""),
-        reason: String(body.reason || "SUBMIT").slice(0, 100),
-        isAuto: body.isAuto === true
-      }),
-      redirect: "follow"
-    });
+    const resultPayload = {
+      token,
+      candidateId,
+      examId,
+      score,
+      correct,
+      wrong,
+      unattempted,
+      totalQuestions,
+      timeTakenSec,
+      violations,
+      answersJson: JSON.stringify(cleanAnswers),
+      markedJson: JSON.stringify(body.marked || {}),
+      qOrderJson: JSON.stringify(attempt.questionOrder),
+      startedAtISO: attempt.startedAtISO,
+      submittedAtISO: new Date(nowMs).toISOString(),
+      userAgent: String(body.userAgent || ""),
+      reason: String(body.reason || "SUBMIT").slice(0, 100),
+      isAuto: body.isAuto === true
+    };
 
-    const gasData = await gasRes.json().catch(() => ({}));
-    if (!gasRes.ok || gasData.ok === false) {
-      return jsonResponse({ ok: false, error: gasData.error || "Could not save result to Google Sheet." }, 500);
+    // Save final scored result to Supabase (instant, handles mass auto-submit at exam end)
+    const supabaseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+    const supabaseKey = String(env.SUPABASE_SERVICE_KEY || "").trim();
+    const useSupabase = Boolean(supabaseUrl && supabaseKey);
+
+    let saveRes;
+    let saveData = {};
+
+    if (useSupabase) {
+      saveRes = await fetch(`${supabaseUrl}/rest/v1/rpc/record_kv_result`, {
+        method: "POST",
+        headers: buildSupabaseHeaders(supabaseKey),
+        body: JSON.stringify({ p_body: resultPayload })
+      });
+      saveData = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok || !saveData || saveData.ok === false) {
+        return jsonResponse({
+          ok: false,
+          error: saveData?.error || saveData?.message || "Could not save result to Supabase."
+        }, 500);
+      }
+    } else {
+      // Fallback to Apps Script if Supabase env vars are not set
+      saveRes = await fetch(env.EXAM_GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(Object.assign({
+          action: "recordKvResult",
+          secret: env.EXAM_SECRET
+        }, resultPayload)),
+        redirect: "follow"
+      });
+      saveData = await saveRes.json().catch(() => ({}));
+      if (!saveRes.ok || saveData.ok === false) {
+        return jsonResponse({
+          ok: false,
+          error: saveData.error || "Could not save result to Google Sheet."
+        }, 500);
+      }
     }
 
     const finalResult = {
       candidateId,
-      name: gasData.name || "",
-      phone: gasData.phone || "",
-      email: gasData.email || "",
+      name: saveData.name || "",
+      phone: saveData.phone || "",
+      email: saveData.email || "",
       score,
       correct,
       wrong,
@@ -120,8 +159,8 @@ export async function onRequestPost({ request, env }) {
       timeTakenSec,
       violations,
       violationCount: violations,
-      startedAt: gasData.startedAt || attempt.startedAtISO,
-      endedAt: gasData.endedAt || new Date(nowMs).toISOString()
+      startedAt: saveData.startedAt || attempt.startedAtISO,
+      endedAt: saveData.endedAt || new Date(nowMs).toISOString()
     };
 
     // Mark KV attempt as SUBMITTED permanently
