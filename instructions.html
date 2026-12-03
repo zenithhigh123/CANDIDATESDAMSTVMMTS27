@@ -4,9 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b2852" />
-
   <title>DAMS TRIVANDRUM NEET PG / INICET MOCK TEST SERIES - Instructions</title>
-
   <style>
     :root {
       --dams-indigo: #1b2852;
@@ -21,146 +19,241 @@
       --dams-text: #1c2440;
       --dams-muted: #5d6480;
     }
-
-    * {
-      box-sizing: border-box;
-      font-family: "Times New Roman", Times, serif !important;
-    }
-
-    body {
-      margin: 0;
-      font-family: "Times New Roman", Times, serif !important;
-      background: var(--dams-bg) fixed;
-      color: var(--dams-text);
-      min-height: 100vh;
-    }
-
+    * { box-sizing: border-box; font-family: "Times New Roman", Times, serif !important; }
+    body { margin: 0; background: var(--dams-bg) fixed; color: var(--dams-text); min-height: 100vh; }
     .topbar {
-      background: var(--dams-header-grad);
-      color: #ffffff;
-      padding: 12px 22px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      position: sticky;
-      top: 0;
-      z-index: 100;
+      background: var(--dams-header-grad); color: #fff; padding: 12px 22px;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px;
+      flex-wrap: wrap; position: sticky; top: 0; z-index: 100;
       box-shadow: 0 4px 18px rgba(27, 40, 82, 0.26);
     }
-
     .brand-group { display: flex; align-items: center; gap: 14px; }
-
     .brand-logo-wrap {
-      background: rgba(255, 255, 255, 0.96);
-      border-radius: 8px;
-      padding: 4px 9px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.20);
-      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.96); border-radius: 8px; padding: 4px 9px;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.20); flex-shrink: 0;
     }
-
     .brand-logo-wrap img { height: 34px; width: auto; display: block; object-fit: contain; }
     .brand { font-size: 18px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.2; }
     .brand-sub { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: #e9d8f4; margin-top: 2px; }
-
     .meta {
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1.35;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 700;
+      line-height: 1.35; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     }
-
     .ibox {
-      max-width: 920px;
-      margin: 28px auto 40px;
-      background: var(--dams-card-bg);
-      border: 1px solid var(--dams-border);
-      border-radius: 18px;
-      padding: 30px 32px;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      max-width: 920px; margin: 28px auto 40px; background: var(--dams-card-bg);
+      border: 1px solid var(--dams-border); border-radius: 18px; padding: 30px 32px;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
       box-shadow: 0 12px 34px rgba(45, 32, 78, 0.09);
     }
-
     .heading-pill {
-      display: inline-block;
-      padding: 5px 11px;
-      border-left: 3px solid var(--dams-magenta);
-      border-radius: 4px;
-      background: #f4eef8;
-      color: var(--dams-purple);
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      margin-bottom: 8px;
+      display: inline-block; padding: 5px 11px; border-left: 3px solid var(--dams-magenta);
+      border-radius: 4px; background: #f4eef8; color: var(--dams-purple);
+      font-size: 10px; font-weight: 900; letter-spacing: 0.15em;
+      text-transform: uppercase; margin-bottom: 8px;
     }
-
     h2 { margin: 0 0 18px; font-size: 30px; font-weight: 900; color: var(--dams-indigo); letter-spacing: -0.02em; }
-
     .candidateBox {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid var(--dams-border);
-      border-left: 4px solid var(--dams-purple);
-      padding: 13px 16px;
-      border-radius: 11px;
-      margin-bottom: 16px;
-      font-size: 15px;
-      line-height: 1.6;
-      color: var(--dams-text);
+      background: rgba(255, 255, 255, 0.88); border: 1px solid var(--dams-border);
+      border-left: 4px solid var(--dams-purple); padding: 13px 16px; border-radius: 11px;
+      margin-bottom: 16px; font-size: 15px; line-height: 1.6; color: var(--dams-text);
     }
-
     .candidateBox b { color: var(--dams-indigo); }
     .metaRow { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0 22px; }
-
     .pill {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid var(--dams-border);
-      padding: 10px 14px;
-      border-radius: 10px;
-      font-size: 14px;
-      line-height: 1.4;
-      color: var(--dams-muted);
-      font-weight: 600;
+      background: rgba(255, 255, 255, 0.88); border: 1px solid var(--dams-border);
+      padding: 10px 14px; border-radius: 10px; font-size: 14px; line-height: 1.4;
+      color: var(--dams-muted); font-weight: 600;
     }
-
     .pill b { color: var(--dams-indigo); }
     .status-live { color: #15803d !important; }
     .status-closed { color: #b91c1c !important; }
     .status-wait { color: #b45309 !important; }
-
     ul { line-height: 1.85; font-size: 16px; margin: 18px 0 22px; padding-left: 22px; color: var(--dams-text); }
     ul li { margin-bottom: 4px; }
     ul li::marker { color: var(--dams-magenta); font-weight: bold; }
-
     .btn {
-      position: relative;
-      overflow: hidden;
-      background: var(--dams-btn-grad);
-      color: #ffffff;
-      border: none;
-      padding: 14px 28px;
-      min-width: 190px;
-      border-radius: 11px;
-      cursor: pointer;
-      font-weight: 800;
-      font-size: 15px;
-      letter-spacing: 0.03em;
-      margin-top: 6px;
-      user-select: none;
-      touch-action: manipulation;
-      -webkit-tap-highlight-color: transparent;
+      position: relative; overflow: hidden; background: var(--dams-btn-grad); color: #fff;
+      border: none; padding: 14px 28px; min-width: 190px; border-radius: 11px; cursor: pointer;
+      font-weight: 800; font-size: 15px; letter-spacing: 0.03em; margin-top: 6px;
+      user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
       box-shadow: 0 4px 0 #1f1745, 0 8px 18px rgba(110, 34, 108, 0.28);
-      transition: transform 0.08s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.08s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease, opacity 0.15s ease;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.08); transform: translateY(-1px);
+      box-shadow: 0 5px 0 #1f1745, 0 10px 22px rgba(110, 34, 108, 0.34);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98) !important;
+      box-shadow: 0 1px 0 #1f1745, 0 2px 6px rgba(110, 34, 108, 0.22) !important;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; box-shadow: 0 2px 0 rgba(31, 23, 69, 0.35); }
+    .dams-ripple {
+      position: absolute; border-radius: 50%; transform: scale(0);
+      background: rgba(255, 255, 255, 0.42); pointer-events: none;
+      animation: damsRippleAnim 0.48s ease-out forwards;
+    }
+    @keyframes damsRippleAnim { to { transform: scale(3.2); opacity: 0; } }
+    #msg { color: #b91c1c; font-weight: 700; margin-top: 12px; font-size: 14px; }
+    @media (max-width: 768px) {
+      .topbar { padding: 12px 14px; }
+      .brand-logo-wrap img { height: 26px; }
+      .brand { font-size: 15px; }
+      .brand-sub { font-size: 10px; }
+      .meta { font-size: 13px; padding: 7px 13px; border-radius: 14px; }
+      .ibox { margin: 18px 12px 28px; padding: 22px 18px; border-radius: 15px; }
+      h2 { font-size: 25px; }
+      ul { font-size: 15px; padding-left: 20px; }
+      .pill { font-size: 13px; padding: 8px 12px; }
+      .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-logo-wrap">
+        <img src="IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
+      </div>
+      <div>
+        <div class="brand">DAMS TRIVANDRUM</div>
+        <div class="brand-sub">NEET PG / INI-CET MOCK TEST SERIES</div>
+      </div>
+    </div>
+    <div class="meta">IST Time: <b id="istNow">--</b></div>
+  </header>
+
+  <div class="ibox">
+    <div class="heading-pill">Examination Guidelines</div>
+    <h2>Instructions</h2>
+    <div class="candidateBox" id="candidateInfo"></div>
+    <div class="metaRow">
+      <div class="pill">Start (IST): <b id="startIST">--</b></div>
+      <div class="pill">End (IST): <b id="endIST">--</b></div>
+      <div class="pill">Status: <b id="statusTxt">--</b></div>
+    </div>
+    <ul>
+      <li>Read each question carefully before answering.</li>
+      <li>Do not refresh or close the tab during the exam.</li>
+      <li>Tab switching or minimizing the browser may be counted as violations.</li>
+      <li>Use of multiple devices during the examination is strictly prohibited.</li>
+      <li>Click <b>Submit</b> only when you are finished.</li>
+      <li><b>Logout</b> and <b>Close</b> the Exam page once finished.</li>
+      <li>Remember Candidate ID to check the result.</li>
+    </ul>
+    <button class="btn" id="startBtn" disabled>Start Exam</button>
+    <p id="msg"></p>
+  </div>
+
+  <script src="config.js?v=20261204a"></script>
+  <script>
+    function safeParse(v) { try { return JSON.parse(v); } catch (e) { return null; } }
+    function escapeHtml(t) {
+      return String(t || "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
     }
 
-    .btn:hover:not(:
+    const CACHE_VER = String(window.CACHE_VERSION || "20261204a");
+    const cand = safeParse(sessionStorage.getItem("neet_candidate") || "") || {};
+    const candidateId = String(cand.candidateId || cand.id || "").trim();
+
+    if (!cand.token || !candidateId) {
+      window.location.replace("login.html?v=" + encodeURIComponent(CACHE_VER));
+      throw new Error("Login required");
+    }
+
+    const istNow = document.getElementById("istNow");
+    const startIST = document.getElementById("startIST");
+    const endIST = document.getElementById("endIST");
+    const statusTxt = document.getElementById("statusTxt");
+    const startBtn = document.getElementById("startBtn");
+    const msg = document.getElementById("msg");
+    const candidateInfo = document.getElementById("candidateInfo");
+
+    candidateInfo.innerHTML =
+      "<b>Name:</b> " + escapeHtml(cand.name || "") +
+      " | <b>ID:</b> " + escapeHtml(candidateId) +
+      " | <b>Email:</b> " + escapeHtml(cand.email || "");
+
+    if (typeof window.formatIST !== "function") {
+      window.formatIST = function(dateOrMs = Date.now()) {
+        const d = typeof dateOrMs === "number" ? new Date(dateOrMs) : dateOrMs;
+        return d.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", hour12: true });
+      };
+    }
+
+    if (typeof window.isWithinExamWindow !== "function") {
+      window.isWithinExamWindow = function(nowMs = Date.now()) {
+        if (!Number.isFinite(window.EXAM_START_MS) || !Number.isFinite(window.EXAM_END_MS)) return true;
+        return nowMs >= window.EXAM_START_MS && nowMs <= window.EXAM_END_MS;
+      };
+    }
+
+    function hasValidSchedule() {
+      return Number.isFinite(window.EXAM_START_MS) && Number.isFinite(window.EXAM_END_MS);
+    }
+
+    function showSchedule() {
+      startIST.textContent = hasValidSchedule() ? window.formatIST(window.EXAM_START_MS) : "Not Set";
+      endIST.textContent = hasValidSchedule() ? window.formatIST(window.EXAM_END_MS) : "Not Set";
+    }
+
+    function setStatus(text, cls) { statusTxt.textContent = text; statusTxt.className = cls || ""; }
+
+    function tick() {
+      istNow.textContent = window.formatIST(Date.now());
+      if (!hasValidSchedule()) {
+        setStatus("Live", "status-live");
+        startBtn.disabled = false;
+        msg.textContent = "";
+        return;
+      }
+      const now = Date.now();
+      if (now < window.EXAM_START_MS) {
+        setStatus("Not Started", "status-wait");
+        startBtn.disabled = true;
+        msg.textContent = "Exam has not started yet.";
+        return;
+      }
+      if (now > window.EXAM_END_MS) {
+        setStatus("Closed", "status-closed");
+        startBtn.disabled = true;
+        msg.textContent = "Exam time is over.";
+        return;
+      }
+      setStatus("Live", "status-live");
+      startBtn.disabled = false;
+      msg.textContent = "";
+    }
+
+    startBtn.addEventListener("click", function() {
+      if (!window.isWithinExamWindow()) { tick(); return; }
+      window.location.replace("exam.html?v=" + encodeURIComponent(CACHE_VER));
+    });
+
+    document.addEventListener("pointerdown", function(e) {
+      const btn = e.target.closest(".btn");
+      if (!btn || btn.disabled) return;
+      if (navigator.vibrate) { try { navigator.vibrate(10); } catch (err) {} }
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const ripple = document.createElement("span");
+      ripple.className = "dams-ripple";
+      ripple.style.width = size + "px";
+      ripple.style.height = size + "px";
+      ripple.style.left = ((e.clientX || (rect.left + rect.width / 2)) - rect.left - size / 2) + "px";
+      ripple.style.top = ((e.clientY || (rect.top + rect.height / 2)) - rect.top - size / 2) + "px";
+      btn.appendChild(ripple);
+      setTimeout(function() { ripple.remove(); }, 500);
+    }, { passive: true });
+
+    showSchedule();
+    tick();
+    setInterval(tick, 1000);
+    history.replaceState(null, "", location.href);
+    window.addEventListener("popstate", function() { history.pushState(null, "", location.href); });
+  </script>
+</body>
+</html>
