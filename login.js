@@ -1,15 +1,16 @@
 /************************************************************
- * login.js - ZENITH NEET CBT
+ * login.js - ZENITH NEET CBT (SUPABASE HIGH-SPEED VERSION)
  * - Enforces valid @gmail.com email entry
  * - Persistent Device ID stored in both localStorage + IndexedDB
  * - Clears stale submitted flags on fresh login
- * - Server (Google Sheet) is the single source of truth
+ * - Routes login to Supabase RPC (with GAS fallback)
  ************************************************************/
 'use strict';
 
 const msgEl = document.getElementById('msg');
 const loginBtn = document.getElementById('loginBtn') || document.querySelector('.form > button');
 const DEVICE_ID_KEY = 'zenith_cbt_device_id';
+const CACHE_VER = String(window.CACHE_VERSION || '20261204a');
 let isLoggingIn = false;
 
 function setMsg(message, ok = false) {
@@ -138,130 +139,81 @@ function startNewAttempt() {
   location.replace('login.html?v=' + Date.now());
 }
 
-async function postLoginRequest(apiUrl, payload, timeoutMs = 25000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-
-  try {
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
-      cache: 'no-store',
-      signal: ctrl.signal
-    });
-
-    const raw = await response.text();
-    const data = safeParse(raw);
-
-    if (!data || typeof data !== 'object') {
-      throw new Error('Invalid response from login server.');
-    }
-
-    return { response, data };
-  } catch (err) {
-    if (err && err.name === 'AbortError') {
-      throw new Error('Server took too long to respond. Please check your connection and try again.');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
+function buildSupabaseHeaders(apiKey) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'apikey': apiKey
+  };
+  if (String(apiKey || '').startsWith('eyJ')) {
+    headers['Authorization'] = 'Bearer ' + apiKey;
   }
+  return headers;
 }
 
-async function login() {
-  if (isLoggingIn) return;
+async function postLoginRequest(payload, timeoutMs = 30000, maxRetries = 2) {
+  const sbUrl = String(window.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const sbKey = String(window.SUPABASE_ANON_KEY || '').trim();
+  const useSupabase = window.USE_SUPABASE_LOGIN === true && sbUrl && sbKey;
 
-  const fullName = String(document.getElementById('fullName')?.value || '').trim();
-  const phone = String(document.getElementById('phone')?.value || '').trim();
-  const email = String(document.getElementById('email')?.value || '').trim().toLowerCase();
-  const candidateId = String(document.getElementById('cid')?.value || '').trim();
-  const password = String(document.getElementById('pwd')?.value || '').trim();
-  const apiUrl = String(window.API_URL || window.SCRIPT_URL || '').trim();
-
-  if (!fullName || !phone || !email || !candidateId || !password) {
-    setMsg('Please fill in all fields.');
-    return;
-  }
-
-  if (!isValidGmail(email)) {
-    setMsg('Please enter a valid @gmail.com address. Entering a wrong email will permanently block access to your Results & Answer Keys.');
-    return;
-  }
-
-  if (!apiUrl) {
-    setMsg('API_URL is missing. Please check config.js.');
-    return;
-  }
-
-  clearStaleSubmittedFlags(candidateId);
-
-  isLoggingIn = true;
-  if (loginBtn) loginBtn.disabled = true;
-  setMsg('Verifying candidate details & device lock...', true);
-
-  try {
-    const deviceId = await getOrCreateDeviceId();
-
-    const payload = {
-      action: 'login',
-      name: fullName,
-      phone: phone,
-      email: email,
-      candidateId: candidateId,
-      password: password,
-      deviceId: deviceId
-    };
-
-    let { response, data } = await postLoginRequest(apiUrl, payload);
-
-    if (response.ok && data && data.message === 'Secure NEET CBT API running' && !data.token) {
-      await new Promise(resolve => setTimeout(resolve, 500));
-      ({ response, data } = await postLoginRequest(apiUrl, payload));
+  if (window.USE_SUPABASE_LOGIN === true) {
+    if (!sbUrl || !sbKey || sbUrl.includes('YOUR_PROJECT_ID') || sbKey.includes('YOUR_SUPABASE_')) {
+      throw new Error('Supabase URL or Anon Key is not configured in config.js.');
     }
+  }
 
-    if (!response.ok || data.ok === false || !data.token) {
-      if (data && data.message === 'Secure NEET CBT API running' && !data.token) {
-        throw new Error('Login request was redirected as GET. Please check the deployed Apps Script URL in config.js.');
+  const gasUrl = String(window.API_URL || window.SCRIPT_URL || '').trim();
+  if (!useSupabase && !gasUrl) {
+    throw new Error('API_URL is missing. Please check config.js.');
+  }
+
+  const url = useSupabase ? `${sbUrl}/rest/v1/rpc/student_login` : gasUrl;
+  const headers = useSupabase
+    ? buildSupabaseHeaders(sbKey)
+    : { 'Content-Type': 'text/plain;charset=utf-8' };
+
+  const bodyObj = useSupabase
+    ? {
+        p_exam_id: String(window.EXAM_ID || 'MTS03').trim(),
+        p_candidate_id: payload.candidateId,
+        p_password: payload.password,
+        p_name: payload.name,
+        p_phone: payload.phone,
+        p_email: payload.email,
+        p_device_id: payload.deviceId
       }
-      throw new Error(data.error || data.message || 'Login failed.');
-    }
+    : payload;
 
-    const verifiedCandidateId = String(data.candidateId || candidateId).trim();
-    if (verifiedCandidateId !== candidateId) {
-      throw new Error('Candidate ID returned by server does not match the entered ID.');
-    }
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
-    clearStaleSubmittedFlags(verifiedCandidateId);
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: headers,
+        body: JSON.stringify(bodyObj),
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
 
-    const candidateSession = {
-      token: String(data.token),
-      candidateId: verifiedCandidateId,
-      name: String(data.name || fullName),
-      phone: String(data.phone || phone),
-      email: String(data.email || email).toLowerCase(),
-      deviceId: deviceId
-    };
+      const raw = await response.text();
+      const data = safeParse(raw);
 
-    sessionStorage.setItem('neet_candidate', JSON.stringify(candidateSession));
+      if (!data || typeof data !== 'object') {
+        if (response.status >= 500 && attempt <= maxRetries) {
+          throw new Error('RETRYABLE_SERVER_ERROR');
+        }
+        throw new Error('Invalid response from login server.');
+      }
 
-    setMsg('Login successful. Opening instructions...', true);
-    location.replace('instructions.html?v=20261126a');
+      if (response.status >= 500 && attempt <= maxRetries) {
+        throw new Error('RETRYABLE_SERVER_ERROR');
+      }
 
-  } catch (error) {
-    try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
-    setMsg(error && error.message ? error.message : 'Login failed. Please try again.');
-    isLoggingIn = false;
-    if (loginBtn) loginBtn.disabled = false;
-  }
-}
-
-document.querySelectorAll('.form input').forEach(input => {
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      login();
-    }
-  });
-});
+      return { response, data, useSupabase };
+    } catch (err) {
+      clearTimeout(timer);
+      const isTimeout = err && err.name === 'AbortError';
+      const isNetworkOrServer =
+        is
