@@ -1,9 +1,27 @@
 import { signMediaToken, shuffleArray, jsonResponse } from "../lib/exam-auth.js";
 
+function buildSupabaseHeaders(apiKey) {
+  const headers = {
+    "Content-Type": "application/json",
+    "apikey": apiKey
+  };
+  if (String(apiKey || "").startsWith("eyJ")) {
+    headers["Authorization"] = `Bearer ${apiKey}`;
+  }
+  return headers;
+}
+
 export async function onRequestPost({ request, env }) {
   try {
-    if (!env.EXAM_KV || !env.EXAM_GAS_URL || !env.EXAM_SECRET) {
-      return jsonResponse({ ok: false, error: "Server configuration missing (EXAM_KV / EXAM_GAS_URL / EXAM_SECRET)." }, 500);
+    const supabaseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+    const supabaseKey = String(env.SUPABASE_SERVICE_KEY || "").trim();
+    const useSupabase = Boolean(supabaseUrl && supabaseKey);
+
+    if (!env.EXAM_KV || !env.EXAM_SECRET || (!useSupabase && !env.EXAM_GAS_URL)) {
+      return jsonResponse({
+        ok: false,
+        error: "Server configuration missing (EXAM_KV / EXAM_SECRET / SUPABASE_URL / SUPABASE_SERVICE_KEY)."
+      }, 500);
     }
 
     const body = await request.json().catch(() => ({}));
@@ -15,16 +33,40 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ ok: false, error: "Missing login token, candidateId, or examId." }, 401);
     }
 
-    // 1. Validate login token directly against Exam Apps Script
-    const gasRes = await fetch(env.EXAM_GAS_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ action: "validate", token }),
-      redirect: "follow"
-    });
-    const gasData = await gasRes.json().catch(() => ({}));
-    if (!gasData.ok || String(gasData.candidateId || "").trim() !== candidateId) {
-      return jsonResponse({ ok: false, error: gasData.error || "Invalid or expired login token." }, 401);
+    // 1. Validate login token against Supabase (instant, high-concurrency)
+    let authData = {};
+    if (useSupabase) {
+      const sbRes = await fetch(`${supabaseUrl}/rest/v1/rpc/validate_token`, {
+        method: "POST",
+        headers: buildSupabaseHeaders(supabaseKey),
+        body: JSON.stringify({
+          p_token: token,
+          p_allow_submitted: false
+        })
+      });
+      authData = await sbRes.json().catch(() => ({}));
+      if (!sbRes.ok || !authData || !authData.ok) {
+        return jsonResponse({
+          ok: false,
+          error: authData?.error || authData?.message || "Invalid or expired login token."
+        }, 401);
+      }
+      if (authData.examId && String(authData.examId).trim() !== examId) {
+        return jsonResponse({ ok: false, error: "Login token does not match this exam." }, 401);
+      }
+    } else {
+      // Fallback to Apps Script if Supabase env vars are not configured
+      const gasRes = await fetch(env.EXAM_GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action: "validate", token }),
+        redirect: "follow"
+      });
+      authData = await gasRes.json().catch(() => ({}));
+    }
+
+    if (!authData.ok || String(authData.candidateId || "").trim() !== candidateId) {
+      return jsonResponse({ ok: false, error: authData.error || "Invalid or expired login token." }, 401);
     }
 
     // 2. Load Exam Metadata & Enforce Server Clock Schedule
