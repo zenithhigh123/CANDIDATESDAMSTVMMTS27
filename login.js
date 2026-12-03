@@ -1,9 +1,5 @@
 /************************************************************
  * login.js - ZENITH NEET CBT (SUPABASE HIGH-SPEED VERSION)
- * - Enforces valid @gmail.com email entry
- * - Persistent Device ID stored in both localStorage + IndexedDB
- * - Clears stale submitted flags on fresh login
- * - Routes login to Supabase RPC (with GAS fallback)
  ************************************************************/
 'use strict';
 
@@ -20,11 +16,7 @@ function setMsg(message, ok = false) {
 }
 
 function safeParse(value) {
-  try {
-    return JSON.parse(value);
-  } catch (e) {
-    return null;
-  }
+  try { return JSON.parse(value); } catch (e) { return null; }
 }
 
 function isValidGmail(email) {
@@ -58,9 +50,7 @@ async function readExamIdbDeviceId() {
       r.onsuccess = () => res(r.result || null);
       r.onerror = () => res(null);
     });
-  } catch (e) {
-    return null;
-  }
+  } catch (e) { return null; }
 }
 
 async function saveExamIdbDeviceId(val) {
@@ -73,9 +63,7 @@ async function saveExamIdbDeviceId(val) {
 
 async function getOrCreateDeviceId() {
   let id = '';
-  try {
-    id = String(localStorage.getItem(DEVICE_ID_KEY) || '').trim();
-  } catch (e) {}
+  try { id = String(localStorage.getItem(DEVICE_ID_KEY) || '').trim(); } catch (e) {}
 
   const idbId = await readExamIdbDeviceId();
   if (!id && idbId) {
@@ -90,7 +78,6 @@ async function getOrCreateDeviceId() {
   } else if (!idbId) {
     await saveExamIdbDeviceId(id);
   }
-
   return id;
 }
 
@@ -105,15 +92,9 @@ function clearStaleSubmittedFlags(candidateId) {
   const encodedCid = encodeURIComponent(cid);
 
   [
-    'neet_candidate',
-    'neet_submitted',
-    'neet_result',
-    'candidateId',
-    'token',
-    'candidateName',
-    'candidatePhone',
-    'candidateEmail',
-    'neet_pending_submission'
+    'neet_candidate', 'neet_submitted', 'neet_result',
+    'candidateId', 'token', 'candidateName',
+    'candidatePhone', 'candidateEmail', 'neet_pending_submission'
   ].forEach(key => {
     try { localStorage.removeItem(key); } catch (e) {}
   });
@@ -216,4 +197,115 @@ async function postLoginRequest(payload, timeoutMs = 30000, maxRetries = 2) {
       clearTimeout(timer);
       const isTimeout = err && err.name === 'AbortError';
       const isNetworkOrServer =
-        is
+        isTimeout ||
+        (err && err.message === 'RETRYABLE_SERVER_ERROR') ||
+        (err && err.name === 'TypeError');
+
+      if (isNetworkOrServer && attempt <= maxRetries) {
+        const jitter = 800 + Math.random() * 1500;
+        await new Promise(r => setTimeout(r, jitter));
+        continue;
+      }
+
+      if (isTimeout) {
+        throw new Error('Server took too long to respond. Please check your connection and try again.');
+      }
+      if (err && err.message === 'RETRYABLE_SERVER_ERROR') {
+        throw new Error('Login server is temporarily busy. Please try again in a few seconds.');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+async function login() {
+  if (isLoggingIn) return;
+
+  const fullName = String(document.getElementById('fullName')?.value || '').trim();
+  const phone = String(document.getElementById('phone')?.value || '').trim();
+  const email = String(document.getElementById('email')?.value || '').trim().toLowerCase();
+  const candidateId = String(document.getElementById('cid')?.value || '').trim();
+  const password = String(document.getElementById('pwd')?.value || '').trim();
+
+  if (!fullName || !phone || !email || !candidateId || !password) {
+    setMsg('Please fill in all fields.');
+    return;
+  }
+
+  if (!isValidGmail(email)) {
+    setMsg('Please enter a valid @gmail.com address. Entering a wrong email will permanently block access to your Results & Answer Keys.');
+    return;
+  }
+
+  clearStaleSubmittedFlags(candidateId);
+
+  isLoggingIn = true;
+  if (loginBtn) loginBtn.disabled = true;
+  setMsg('Verifying candidate details & device lock...', true);
+
+  try {
+    const deviceId = await getOrCreateDeviceId();
+
+    const payload = {
+      action: 'login',
+      name: fullName,
+      phone: phone,
+      email: email,
+      candidateId: candidateId,
+      password: password,
+      deviceId: deviceId
+    };
+
+    let { response, data, useSupabase } = await postLoginRequest(payload);
+
+    if (!useSupabase && response.ok && data && data.message === 'Secure NEET CBT API running' && !data.token) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      ({ response, data, useSupabase } = await postLoginRequest(payload));
+    }
+
+    if (!response.ok || data.ok === false || !data.token) {
+      if (!useSupabase && data && data.message === 'Secure NEET CBT API running' && !data.token) {
+        throw new Error('Login request was redirected as GET. Please check the deployed Apps Script URL in config.js.');
+      }
+      throw new Error(data.error || data.message || 'Login failed.');
+    }
+
+    const verifiedCandidateId = String(data.candidateId || candidateId).trim();
+    if (verifiedCandidateId !== candidateId) {
+      throw new Error('Candidate ID returned by server does not match the entered ID.');
+    }
+
+    clearStaleSubmittedFlags(verifiedCandidateId);
+
+    const candidateSession = {
+      token: String(data.token),
+      candidateId: verifiedCandidateId,
+      name: String(data.name || fullName),
+      phone: String(data.phone || phone),
+      email: String(data.email || email).toLowerCase(),
+      deviceId: deviceId
+    };
+
+    sessionStorage.setItem('neet_candidate', JSON.stringify(candidateSession));
+
+    setMsg('Login successful. Opening instructions...', true);
+    location.replace('instructions.html?v=' + encodeURIComponent(CACHE_VER));
+
+  } catch (error) {
+    try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
+    setMsg(error && error.message ? error.message : 'Login failed. Please try again.');
+    isLoggingIn = false;
+    if (loginBtn) loginBtn.disabled = false;
+  }
+}
+
+document.querySelectorAll('.form input').forEach(input => {
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      login();
+    }
+  });
+});
