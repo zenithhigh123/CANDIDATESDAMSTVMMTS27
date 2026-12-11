@@ -6,7 +6,7 @@
 const msgEl = document.getElementById('msg');
 const loginBtn = document.getElementById('loginBtn') || document.querySelector('.form > button');
 const DEVICE_ID_KEY = 'zenith_cbt_device_id';
-const CACHE_VER = String(window.CACHE_VERSION || '20261204a');
+const CACHE_VER = String(window.CACHE_VERSION || '20261212a');
 let isLoggingIn = false;
 
 function setMsg(message, ok = false) {
@@ -242,7 +242,10 @@ async function login() {
   clearStaleSubmittedFlags(candidateId);
 
   isLoggingIn = true;
-  if (loginBtn) loginBtn.disabled = true;
+  if (loginBtn) {
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'VERIFYING...';
+  }
   setMsg('Verifying candidate details & device lock...', true);
 
   try {
@@ -297,7 +300,10 @@ async function login() {
     try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
     setMsg(error && error.message ? error.message : 'Login failed. Please try again.');
     isLoggingIn = false;
-    if (loginBtn) loginBtn.disabled = false;
+    if (loginBtn) {
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'EXAM LOGIN';
+    }
   }
 }
 
