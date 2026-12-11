@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#1b2852">
 
-  <title>NEET PG MOCK TEST SERIES - Login</title>
+  <title>NEET PG MOCK TEST SERIES - Exam Login</title>
 
   <link rel="stylesheet" href="style.css">
 
@@ -268,7 +268,7 @@
       line-height: 1.5;
     }
 
-    /* ================= TACTILE 3D OTHER PORTALS SECTION ================= */
+    /* ================= TACTILE 3D OTHER PORTAL SECTION ================= */
     .result-portal-section {
       margin-top: 14px;
       padding-top: 14px;
@@ -472,7 +472,7 @@
     </h2>
 
     <h3 class="title">
-      MOCK TEST SERIES Login
+      MOCK TEST SERIES — Exam Login
     </h3>
 
     <div class="form">
@@ -530,7 +530,7 @@
         type="button"
         onclick="login()"
       >
-        LOGIN
+        EXAM LOGIN
       </button>
 
       <p
@@ -544,33 +544,23 @@
         • <strong>Enter Same Registered Gmail Every Time:</strong> Type your exact <strong>@gmail.com</strong> address carefully for every exam. Entering a wrong or different email will block access to your <strong>Results &amp; Answer Keys</strong>.<br>
         • <strong>Current Exam Credentials:</strong> Enter the new <strong>Candidate ID</strong> and <strong>Password</strong> provided for this exam.<br>
         • <strong>Single Attempt &amp; Device Lock:</strong> Each exam can be attempted only <strong>once</strong> per email on your registered device.<br>
-        • <strong>Results &amp; Answer Key Access:</strong> To log in to Results &amp; Answer Keys for all attended exams, always use this same <strong>Gmail</strong> and the <strong>Password from your first attended exam</strong>.
+        • <strong>Results &amp; Answer Key Access:</strong> To view Results &amp; Detailed Answer Keys for all attended exams, sign in with this same <strong>Registered Google (Gmail) Account</strong> on the Answer Key &amp; Result Portal.
       </div>
 
     </div>
 
-    <!-- Links to Other Two Login Portals -->
+    <!-- Single Link to Unified Answer Key & Result Portal -->
     <div class="result-portal-section">
-      <div class="result-portal-hint">Switch to Other Portals</div>
+      <div class="result-portal-hint">Results &amp; Answer Key Portal</div>
       <div class="portal-links-stack">
         <a
-          id="resultPortalBtn"
-          class="btn-result-portal"
-          href="https://admindamstvmmts27.pages.dev/"
-          aria-label="Go to Result Login Portal"
-        >
-          <span class="res-btn-badge">📊</span>
-          <span>GO TO RESULT LOGIN</span>
-          <span class="res-btn-arrow">→</span>
-        </a>
-        <a
-          id="answerKeyPortalBtn"
+          id="answerKeyResultPortalBtn"
           class="btn-result-portal"
           href="https://dams-answer-key.pages.dev/"
-          aria-label="Go to Answer Key Login Portal"
+          aria-label="Go to Answer Key and Result Portal"
         >
           <span class="res-btn-badge">🔑</span>
-          <span>GO TO ANSWER KEY LOGIN</span>
+          <span>ANSWER KEY &amp; RESULT</span>
           <span class="res-btn-arrow">→</span>
         </a>
       </div>
@@ -578,14 +568,14 @@
 
   </main>
 
-  <script src="config.js?v=20261204a"></script>
-  <script src="login.js?v=20261204a"></script>
+  <script src="config.js?v=20261212a"></script>
+  <script src="login.js?v=20261212a"></script>
 
   <script>
     (function () {
       'use strict';
       document.addEventListener('pointerdown', function (e) {
-        const btn = e.target.closest('#loginBtn, #resultPortalBtn, #answerKeyPortalBtn');
+        const btn = e.target.closest('#loginBtn, #answerKeyResultPortalBtn');
         if (!btn || btn.disabled) return;
         if (navigator.vibrate) {
           try { navigator.vibrate(12); } catch (err) {}
