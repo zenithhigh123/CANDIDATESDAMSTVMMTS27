@@ -23,8 +23,8 @@ window.MARKS_WRONG = -1;
 
 // Display schedule (Cloudflare KV server clock enforces actual lock)
 window.EXAM_TZ = "Asia/Kolkata";
-window.EXAM_START_IST = "2026-12-10T10:10:00+05:30";
-window.EXAM_END_IST   = "2026-12-12T12:10:00+05:30";
+window.EXAM_START_IST = "2026-12-10T12:10:00+05:30";
+window.EXAM_END_IST   = "2026-12-15T10:10:00+05:30";
 window.EXAM_START_MS = Date.parse(window.EXAM_START_IST);
 window.EXAM_END_MS = Date.parse(window.EXAM_END_IST);
 
