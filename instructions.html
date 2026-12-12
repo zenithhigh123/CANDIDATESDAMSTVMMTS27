@@ -136,6 +136,7 @@
     </div>
     <ul>
       <li>Read each question carefully before answering.</li>
+      <li>Once you click <b>Start Exam</b>, this Candidate ID and Registered Gmail cannot be used to log in again.</li>
       <li>Do not refresh or close the tab during the exam.</li>
       <li>Tab switching or minimizing the browser may be counted as violations.</li>
       <li>Use of multiple devices during the examination is strictly prohibited.</li>
@@ -144,10 +145,10 @@
       <li>Remember Candidate ID to check the result.</li>
     </ul>
     <button class="btn" id="startBtn" disabled>Start Exam</button>
-    <p id="msg"></p>
+    <p id="msg" role="status" aria-live="polite"></p>
   </div>
 
-  <script src="config.js?v=20261204a"></script>
+  <script src="config.js?v=20261212b"></script>
   <script>
     function safeParse(v) { try { return JSON.parse(v); } catch (e) { return null; } }
     function escapeHtml(t) {
@@ -155,7 +156,7 @@
         .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
     }
 
-    const CACHE_VER = String(window.CACHE_VERSION || "20261204a");
+    const CACHE_VER = String(window.CACHE_VERSION || "20261212b");
     const cand = safeParse(sessionStorage.getItem("neet_candidate") || "") || {};
     const candidateId = String(cand.candidateId || cand.id || "").trim();
 
@@ -171,6 +172,8 @@
     const startBtn = document.getElementById("startBtn");
     const msg = document.getElementById("msg");
     const candidateInfo = document.getElementById("candidateInfo");
+    let isStarting = false;
+    let hasStartError = false;
 
     candidateInfo.innerHTML =
       "<b>Name:</b> " + escapeHtml(cand.name || "") +
@@ -204,10 +207,12 @@
 
     function tick() {
       istNow.textContent = window.formatIST(Date.now());
+      if (isStarting) return;
+
       if (!hasValidSchedule()) {
         setStatus("Live", "status-live");
         startBtn.disabled = false;
-        msg.textContent = "";
+        if (!hasStartError) msg.textContent = "";
         return;
       }
       const now = Date.now();
@@ -225,12 +230,73 @@
       }
       setStatus("Live", "status-live");
       startBtn.disabled = false;
-      msg.textContent = "";
+      if (!hasStartError) msg.textContent = "";
     }
 
-    startBtn.addEventListener("click", function() {
+    async function lockExamOnStart() {
+      const sbUrl = String(window.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+      const sbKey = String(window.SUPABASE_ANON_KEY || "").trim();
+      if (window.USE_SUPABASE_LOGIN !== true || !sbUrl || !sbKey) {
+        return;
+      }
+
+      const headers = { "Content-Type": "application/json", "apikey": sbKey };
+      if (sbKey.startsWith("eyJ")) {
+        headers["Authorization"] = "Bearer " + sbKey;
+      }
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(function() { ctrl.abort(); }, 15000);
+
+      try {
+        const resp = await fetch(sbUrl + "/rest/v1/rpc/mark_exam_started", {
+          method: "POST",
+          headers: headers,
+          body: JSON.stringify({
+            p_token: String(cand.token),
+            p_exam_id: String(window.EXAM_ID || "MTS04").trim()
+          }),
+          cache: "no-store",
+          signal: ctrl.signal
+        });
+
+        const raw = await resp.text();
+        const data = safeParse(raw);
+        if (!resp.ok || !data || data.ok === false) {
+          throw new Error((data && data.error) || "Unable to start exam. Please login again.");
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          throw new Error("Server took too long to respond. Please check your connection and try again.");
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    startBtn.addEventListener("click", async function() {
+      if (isStarting) return;
       if (!window.isWithinExamWindow()) { tick(); return; }
-      window.location.replace("exam.html?v=" + encodeURIComponent(CACHE_VER));
+
+      isStarting = true;
+      hasStartError = false;
+      startBtn.disabled = true;
+      startBtn.textContent = "Starting Exam...";
+      msg.style.color = "#15803d";
+      msg.textContent = "Starting your exam session...";
+
+      try {
+        await lockExamOnStart();
+        window.location.replace("exam.html?v=" + encodeURIComponent(CACHE_VER));
+      } catch (err) {
+        isStarting = false;
+        hasStartError = true;
+        startBtn.disabled = false;
+        startBtn.textContent = "Start Exam";
+        msg.style.color = "#b91c1c";
+        msg.textContent = (err && err.message) ? err.message : "Could not start exam. Please try again.";
+      }
     });
 
     document.addEventListener("pointerdown", function(e) {
