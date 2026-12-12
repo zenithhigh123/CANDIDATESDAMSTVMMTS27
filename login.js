@@ -6,7 +6,7 @@
 const msgEl = document.getElementById('msg');
 const loginBtn = document.getElementById('loginBtn') || document.querySelector('.form > button');
 const DEVICE_ID_KEY = 'zenith_cbt_device_id';
-const CACHE_VER = String(window.CACHE_VERSION || '20261212a');
+const CACHE_VER = String(window.CACHE_VERSION || '20261212b');
 let isLoggingIn = false;
 
 function setMsg(message, ok = false) {
@@ -154,7 +154,7 @@ async function postLoginRequest(payload, timeoutMs = 30000, maxRetries = 2) {
 
   const bodyObj = useSupabase
     ? {
-        p_exam_id: String(window.EXAM_ID || 'MTS03').trim(),
+        p_exam_id: String(window.EXAM_ID || 'MTS04').trim(),
         p_candidate_id: payload.candidateId,
         p_password: payload.password,
         p_name: payload.name,
@@ -246,7 +246,7 @@ async function login() {
     loginBtn.disabled = true;
     loginBtn.textContent = 'VERIFYING...';
   }
-  setMsg('Verifying candidate details & device lock...', true);
+  setMsg('Verifying candidate details...', true);
 
   try {
     const deviceId = await getOrCreateDeviceId();
