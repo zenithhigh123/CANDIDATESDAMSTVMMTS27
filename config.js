@@ -59,3 +59,4 @@ window.getExamStatus = function(nowMs = Date.now()) {
 };
 
 window.CACHE_VERSION = "20261204a";
+
