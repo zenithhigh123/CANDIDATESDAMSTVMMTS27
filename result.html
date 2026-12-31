@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1b2852" />
   <title>Result - DAMS Trivandrum Mock Test Series</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="./style.css?v=20261231a" />
 
   <style>
     :root {
@@ -341,7 +341,7 @@
   <!-- DAMS Branded Top Banner -->
   <header class="brand-banner">
     <div class="brand-logo-wrap">
-      <img src="IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
+      <img src="./IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
     </div>
     <div>
       <div class="brand-text-title">DAMS TRIVANDRUM</div>
@@ -430,7 +430,7 @@
     </main>
   </div>
 
-  <script src="config.js?v=20261110a"></script>
+  <script src="./config.js?v=20261231a"></script>
 
   <script>
     function safeParse(value) {
@@ -486,65 +486,72 @@
     const candidate = safeParse(sessionStorage.getItem("neet_candidate") || "") || {};
     const candidateId = String(candidate.candidateId || candidate.id || "").trim();
     const resultKey = candidateWindowStorageKey("neet_result", candidateId);
-    const submittedKey = candidateWindowStorageKey("neet_submitted", candidateId);
     let result = safeParse(localStorage.getItem(resultKey) || "") || {};
+
+    // Safe fallback to generic neet_result only if it belongs to the same candidate
+    if (!Object.keys(result).length) {
+      const genericResult = safeParse(localStorage.getItem("neet_result") || "") || {};
+      if (genericResult.candidateId && String(genericResult.candidateId).trim() === candidateId) {
+        result = genericResult;
+      }
+    }
 
     if (result.candidateId && String(result.candidateId).trim() !== candidateId) {
       result = {};
     }
 
     if (!candidateId || !candidate.token) {
-      window.location.replace("login.html?v=" + Date.now());
+      window.location.replace("./login.html?v=" + Date.now());
     } else {
       setText("candName", candidate.name, "-");
       setText("candId", candidateId, "-");
       setText("candEmail", candidate.email, "-");
       setText("candPhone", candidate.phone, "-");
+
+      const score = firstDefined(
+        result.score, result.marks, result.totalScore,
+        byPath(result, "data.score"), byPath(result, "data.marks"),
+        byPath(result, "result.score"), byPath(result, "summary.score")
+      );
+
+      const correct = firstDefined(
+        result.correct, result.correctCount,
+        byPath(result, "data.correct"), byPath(result, "data.correctCount"),
+        byPath(result, "result.correct"), byPath(result, "summary.correct")
+      );
+
+      const wrong = firstDefined(
+        result.wrong, result.wrongCount,
+        byPath(result, "data.wrong"), byPath(result, "data.wrongCount"),
+        byPath(result, "result.wrong"), byPath(result, "summary.wrong")
+      );
+
+      const unattempted = firstDefined(
+        result.unattempted, result.unanswered,
+        byPath(result, "data.unattempted"), byPath(result, "data.unanswered"),
+        byPath(result, "result.unattempted"), byPath(result, "summary.unattempted")
+      );
+
+      const timeTakenSec = firstDefined(
+        result.timeTakenSec, result.timeTaken,
+        byPath(result, "data.timeTakenSec"),
+        byPath(result, "result.timeTakenSec"),
+        byPath(result, "summary.timeTakenSec")
+      );
+
+      const violations = firstDefined(
+        result.violationCount, result.violations,
+        byPath(result, "data.violationCount"), byPath(result, "data.violations"),
+        byPath(result, "result.violationCount"), byPath(result, "summary.violationCount")
+      );
+
+      setText("score", score, "-");
+      setText("correct", correct, "-");
+      setText("wrong", wrong, "-");
+      setText("unattempted", unattempted, "-");
+      setText("timeTaken", formatTime(timeTakenSec), "-");
+      setText("violations", violations, "0");
     }
-
-    const score = firstDefined(
-      result.score, result.marks, result.totalScore,
-      byPath(result, "data.score"), byPath(result, "data.marks"),
-      byPath(result, "result.score"), byPath(result, "summary.score")
-    );
-
-    const correct = firstDefined(
-      result.correct, result.correctCount,
-      byPath(result, "data.correct"), byPath(result, "data.correctCount"),
-      byPath(result, "result.correct"), byPath(result, "summary.correct")
-    );
-
-    const wrong = firstDefined(
-      result.wrong, result.wrongCount,
-      byPath(result, "data.wrong"), byPath(result, "data.wrongCount"),
-      byPath(result, "result.wrong"), byPath(result, "summary.wrong")
-    );
-
-    const unattempted = firstDefined(
-      result.unattempted, result.unanswered,
-      byPath(result, "data.unattempted"), byPath(result, "data.unanswered"),
-      byPath(result, "result.unattempted"), byPath(result, "summary.unattempted")
-    );
-
-    const timeTakenSec = firstDefined(
-      result.timeTakenSec, result.timeTaken,
-      byPath(result, "data.timeTakenSec"),
-      byPath(result, "result.timeTakenSec"),
-      byPath(result, "summary.timeTakenSec")
-    );
-
-    const violations = firstDefined(
-      result.violationCount, result.violations,
-      byPath(result, "data.violationCount"), byPath(result, "data.violations"),
-      byPath(result, "result.violationCount"), byPath(result, "summary.violationCount")
-    );
-
-    setText("score", score, "-");
-    setText("correct", correct, "-");
-    setText("wrong", wrong, "-");
-    setText("unattempted", unattempted, "-");
-    setText("timeTaken", formatTime(timeTakenSec), "-");
-    setText("violations", violations, "0");
 
     function clearExamStorage() {
       sessionStorage.removeItem("neet_candidate");
@@ -559,7 +566,7 @@
 
     function backToLogin() {
       clearExamStorage();
-      window.location.href = "login.html?v=" + Date.now();
+      window.location.href = "./login.html?v=" + Date.now();
     }
   </script>
 
