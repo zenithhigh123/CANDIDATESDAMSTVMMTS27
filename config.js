@@ -110,6 +110,8 @@ window.postToAppsScript = async function(payload, timeoutMs = window.APPS_SCRIPT
     window.API_URL,
     {
       method: "POST",
+      redirect: "follow",
+      cache: "no-store",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
       body: JSON.stringify(payload)
     },
@@ -132,7 +134,7 @@ window.postToAppsScript = async function(payload, timeoutMs = window.APPS_SCRIPT
 
 // Primary Supabase login (8s max) -> Automatic Google Apps Script fallback on timeout/network/5xx
 window.loginWithFallback = async function(supabaseLoginFn, appsScriptPayload, onStatus) {
-  if (window.USE_SUPABASE_LOGIN && typeof supabaseLoginFn === "function") {
+  if (window.USE_SUPABASE_LOGIN && !window.IS_GITHUB_MIRROR && typeof supabaseLoginFn === "function") {
     try {
       const primaryResult = await window.runWithTimeout(
         supabaseLoginFn,
@@ -157,4 +159,4 @@ window.loginWithFallback = async function(supabaseLoginFn, appsScriptPayload, on
   return Object.assign({}, fallbackResult, { authSource: "apps_script" });
 };
 
-window.CACHE_VERSION = "20261204a";
+window.CACHE_VERSION = "20261231a";
