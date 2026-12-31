@@ -19,8 +19,14 @@
       --dams-text: #1c2440;
       --dams-muted: #5d6480;
     }
-    * { box-sizing: border-box; font-family: "Times New Roman", Times, serif !important; }
+
+    * {
+      box-sizing: border-box;
+      font-family: "Times New Roman", Times, serif !important;
+    }
+
     body { margin: 0; background: var(--dams-bg) fixed; color: var(--dams-text); min-height: 100vh; }
+
     .topbar {
       background: var(--dams-header-grad); color: #fff; padding: 12px 22px;
       display: flex; justify-content: space-between; align-items: center; gap: 14px;
@@ -115,7 +121,7 @@
   <header class="topbar">
     <div class="brand-group">
       <div class="brand-logo-wrap">
-        <img src="IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
+        <img src="./IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
       </div>
       <div>
         <div class="brand">DAMS TRIVANDRUM</div>
@@ -144,11 +150,11 @@
       <li><b>Logout</b> and <b>Close</b> the Exam page once finished.</li>
       <li>Remember Candidate ID to check the result.</li>
     </ul>
-    <button class="btn" id="startBtn" disabled>Start Exam</button>
+    <button class="btn" id="startBtn" type="button" disabled>Start Exam</button>
     <p id="msg" role="status" aria-live="polite"></p>
   </div>
 
-  <script src="config.js?v=20261212b"></script>
+  <script src="./config.js?v=20261231a"></script>
   <script>
     function safeParse(v) { try { return JSON.parse(v); } catch (e) { return null; } }
     function escapeHtml(t) {
@@ -156,12 +162,16 @@
         .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;");
     }
 
-    const CACHE_VER = String(window.CACHE_VERSION || "20261212b");
+    const CACHE_VER = String(window.CACHE_VERSION || "20261231a");
     const cand = safeParse(sessionStorage.getItem("neet_candidate") || "") || {};
     const candidateId = String(cand.candidateId || cand.id || "").trim();
 
+    const IS_GITHUB_MIRROR =
+      window.IS_GITHUB_MIRROR === true || /(^|\.)github\.io$/i.test(window.location.hostname || "");
+    const LOGGED_IN_VIA_GAS = String(cand.authSource || "").toLowerCase() === "apps_script";
+
     if (!cand.token || !candidateId) {
-      window.location.replace("login.html?v=" + encodeURIComponent(CACHE_VER));
+      window.location.replace("./login.html?v=" + encodeURIComponent(CACHE_VER));
       throw new Error("Login required");
     }
 
@@ -234,6 +244,12 @@
     }
 
     async function lockExamOnStart() {
+      // Skip Supabase RPC when running on GitHub Pages backup mirror or Apps Script fallback login
+      // (Apps Script startExam locks the attempt directly in the Attempts sheet)
+      if (IS_GITHUB_MIRROR || LOGGED_IN_VIA_GAS || window.USE_KV_EXAM === false) {
+        return;
+      }
+
       const sbUrl = String(window.SUPABASE_URL || "").trim().replace(/\/+$/, "");
       const sbKey = String(window.SUPABASE_ANON_KEY || "").trim();
       if (window.USE_SUPABASE_LOGIN !== true || !sbUrl || !sbKey) {
@@ -245,8 +261,9 @@
         headers["Authorization"] = "Bearer " + sbKey;
       }
 
+      const timeoutMs = Number(window.SUPABASE_LOGIN_TIMEOUT_MS) || 8000;
       const ctrl = new AbortController();
-      const timer = setTimeout(function() { ctrl.abort(); }, 15000);
+      const timer = setTimeout(function() { ctrl.abort(); }, timeoutMs);
 
       try {
         const resp = await fetch(sbUrl + "/rest/v1/rpc/mark_exam_started", {
@@ -254,7 +271,7 @@
           headers: headers,
           body: JSON.stringify({
             p_token: String(cand.token),
-            p_exam_id: String(window.EXAM_ID || "MTS04").trim()
+            p_exam_id: String(window.EXAM_ID || "MTS06").trim()
           }),
           cache: "no-store",
           signal: ctrl.signal
@@ -267,7 +284,7 @@
         }
       } catch (err) {
         if (err && err.name === "AbortError") {
-          throw new Error("Server took too long to respond. Please check your connection and try again.");
+          throw new Error("Server took too long to respond. Please check your connection and tap Start Exam again.");
         }
         throw err;
       } finally {
@@ -288,12 +305,12 @@
 
       try {
         await lockExamOnStart();
-        window.location.replace("exam.html?v=" + encodeURIComponent(CACHE_VER));
+        window.location.replace("./exam.html?v=" + encodeURIComponent(CACHE_VER));
       } catch (err) {
         isStarting = false;
         hasStartError = true;
         startBtn.disabled = false;
-        startBtn.textContent = "Start Exam";
+        startBtn.textContent = "Retry Start Exam";
         msg.style.color = "#b91c1c";
         msg.textContent = (err && err.message) ? err.message : "Could not start exam. Please try again.";
       }
