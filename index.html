@@ -7,13 +7,15 @@
 </head>
 <body>
   <script>
-    const target = "login.html?v=20261124b";
-    if (!location.pathname.endsWith("/login.html")) {
-      location.replace(target);
-    }
+    (function () {
+      const target = "./login.html?v=20261204a";
+      if (!location.pathname.endsWith("/login.html")) {
+        location.replace(target);
+      }
+    })();
   </script>
 
   <p style="font-family:Arial">Opening login…</p>
-  <p><a href="login.html?v=20261123a">Tap here if not redirected</a></p>
+  <p><a href="./login.html?v=20261204a">Tap here if not redirected</a></p>
 </body>
 </html>
