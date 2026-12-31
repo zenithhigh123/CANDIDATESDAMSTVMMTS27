@@ -1,9 +1,9 @@
 /***********************
- * exam.js - SECURE CLOUDFLARE KV + SERVER-SCORED VERSION
- * - Fetches questions from /api/exam-start (time-locked & token-locked)
- * - Renders clean protected clinical images via /api/exam-image (no watermark)
- * - Blocks right-click, copy, save, print, and DevTools shortcuts
- * - Scores server-side via /api/exam-submit & syncs to Google Sheets
+- exam.js - SECURE CLOUDFLARE KV + AUTO APPS SCRIPT MIRROR/FALLBACK VERSION
+- - Primary (Cloudflare + Supabase login): /api/exam-start, /api/exam-image, /api/exam-submit
+- - Auto-Fallback (GitHub Pages Mirror OR Apps Script Fallback Login): Google Apps Script API
+- - Blocks right-click, copy, save, print, and DevTools shortcuts
+- - Scores server-side & syncs to Google Sheets
  ***********************/
 
 'use strict';
@@ -20,10 +20,20 @@ function safeParse(s) {
   try { return JSON.parse(s); } catch (e) { return null; }
 }
 
+const CACHE_VER = String(window.CACHE_VERSION || '20261231a');
 const cand = safeParse(sessionStorage.getItem('neet_candidate') || '');
 const activeCandidateId = String(cand?.candidateId || cand?.id || '').trim();
-const USE_KV_EXAM = window.USE_KV_EXAM === true;
-const ACTIVE_EXAM_ID = String(window.EXAM_ID || 'MTS03').trim();
+
+const IS_GITHUB_MIRROR =
+  window.IS_GITHUB_MIRROR === true || /(^|\.)github\.io$/i.test(window.location.hostname || '');
+const LOGGED_IN_VIA_GAS = String(cand?.authSource || '').toLowerCase() === 'apps_script';
+
+// Use Cloudflare KV only when running on Cloudflare AND logged in via Supabase.
+// On GitHub Pages mirror or Apps Script fallback login, use Apps Script seamlessly.
+const USE_KV_EXAM =
+  window.USE_KV_EXAM === true && !IS_GITHUB_MIRROR && !LOGGED_IN_VIA_GAS;
+
+const ACTIVE_EXAM_ID = String(window.EXAM_ID || 'MTS06').trim();
 
 function candidateWindowStorageKey(prefix, candidateId) {
   const cid = encodeURIComponent(String(candidateId || '').trim());
@@ -36,7 +46,7 @@ const SUBMITTED_KEY = candidateWindowStorageKey('neet_submitted', activeCandidat
 const RESULT_KEY = candidateWindowStorageKey('neet_result', activeCandidateId);
 
 if (!cand || !cand.token || !activeCandidateId) {
-  location.replace('login.html?v=20261126a');
+  location.replace('./login.html?v=' + encodeURIComponent(CACHE_VER));
   throw new Error('Candidate session missing; redirecting to login.');
 }
 
@@ -150,6 +160,7 @@ async function postJson(url, payload, options = {}) {
   try {
     const fetchOptions = {
       method: 'POST',
+      redirect: 'follow',
       headers: { 'Content-Type': options.contentType || 'application/json' },
       body: JSON.stringify(payload),
       cache: 'no-store',
@@ -176,7 +187,7 @@ async function postJson(url, payload, options = {}) {
 }
 
 async function postGAS(payload, options = {}) {
-  const API_URL = window.API_URL || window.EXAM_API_URL || '';
+  const API_URL = window.API_URL || window.SCRIPT_URL || window.EXAM_API_URL || '';
   if (!API_URL) throw new Error('API_URL not set in config.js');
   return postJson(API_URL, payload, Object.assign({ contentType: 'text/plain;charset=utf-8' }, options));
 }
@@ -568,7 +579,7 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
     try { localStorage.removeItem(KEY); } catch (e) {}
     try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 
-    location.replace('result.html?v=20261126a');
+    location.replace('./result.html?v=' + encodeURIComponent(CACHE_VER));
   } catch (err) {
     alert('Submission failed: ' + (err && err.message ? err.message : err));
     submitted = false;
@@ -579,6 +590,8 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
 async function init() {
   if (qTitle) qTitle.textContent = 'Loading questions…';
   if (qText) qText.textContent = 'Please wait. Your secure examination is being prepared.';
+  if (opts) opts.innerHTML = '';
+  [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
 
   try {
     let data;
@@ -606,7 +619,7 @@ async function init() {
       localStorage.setItem(SUBMITTED_KEY, 'yes');
       localStorage.setItem(RESULT_KEY, JSON.stringify(priorResult));
       localStorage.setItem('neet_result', JSON.stringify(priorResult));
-      location.replace('result.html?v=20261126a');
+      location.replace('./result.html?v=' + encodeURIComponent(CACHE_VER));
       return;
     }
 
@@ -633,6 +646,7 @@ async function init() {
     state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount);
 
     attemptReady = true;
+    [submitBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = false; });
     save();
     updateTimer();
 
@@ -645,12 +659,20 @@ async function init() {
 
     if (/invalid token|expired|revoked|session is no longer active/i.test(errMsg)) {
       try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
-      location.replace('login.html?v=20261126a');
+      location.replace('./login.html?v=' + encodeURIComponent(CACHE_VER));
       return;
     }
 
     if (qTitle) qTitle.textContent = 'Unable to load examination';
     if (qText) qText.textContent = errMsg || 'Please refresh or contact the administrator.';
+    if (opts) {
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.textContent = 'Retry Loading Exam';
+      retryBtn.addEventListener('click', () => init());
+      opts.innerHTML = '';
+      opts.appendChild(retryBtn);
+    }
     [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
   }
 }
