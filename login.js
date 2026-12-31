@@ -2,7 +2,7 @@
 - login.js - ZENITH NEET CBT
 - - Primary: Supabase High-Speed Login (8s AbortController timeout)
 - - Auto-Fallback: Google Apps Script on timeout / ISP block / 5xx
-- - GitHub Pages Mirror: Direct Apps Script login for 100% token match
+- - GitHub Pages Mirror: Direct Apps Script login + separate mirrorDeviceId origin
 - - Safe IndexedDB timeout + clear Retry Login state
  ************************************************************/
 'use strict';
@@ -367,6 +367,7 @@ async function login() {
 
   try {
     const deviceId = await getOrCreateDeviceId();
+    const originType = IS_GITHUB_MIRROR ? 'mirror' : 'primary';
 
     const payload = {
       action: 'login',
@@ -375,7 +376,8 @@ async function login() {
       email: email,
       candidateId: candidateId,
       password: password,
-      deviceId: deviceId
+      deviceId: deviceId,
+      originType: originType
     };
 
     const { response, data, authSource } = await performLoginWithFallback(payload);
@@ -398,6 +400,7 @@ async function login() {
       phone: String(data.phone || phone),
       email: String(data.email || email).toLowerCase(),
       deviceId: deviceId,
+      originType: originType,
       authSource: authSource
     };
 
