@@ -160,3 +160,4 @@ window.loginWithFallback = async function(supabaseLoginFn, appsScriptPayload, on
 };
 
 window.CACHE_VERSION = "20270101a";
+
