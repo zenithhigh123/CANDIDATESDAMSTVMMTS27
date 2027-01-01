@@ -18,7 +18,7 @@ window.ENABLE_APPS_SCRIPT_LOGIN_FALLBACK = true;
 
 // Fallback Google Apps Script URL
 window.API_URL =
-  "https://script.google.com/macros/s/AKfycbzwgEOh1fYnKiWXXjtYpcX4TS4aPACApijXsh1u5FZIJj-JjMrya9CEM54JqdgjLLW65w/exec";
+  "https://script.google.com/macros/s/AKfycbxQ9rK4utoXL6Z-LifQfliqtJAyDOtHP3yE2b9Sel_TYEade1EuMmAy7-X3l4GQj8o_6A/exec";
 window.SCRIPT_URL = window.API_URL;
 
 // Cloudflare KV runs on Cloudflare Pages/Custom Domain; GitHub Pages mirror uses Apps Script
