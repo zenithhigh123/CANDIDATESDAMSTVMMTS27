@@ -8,7 +8,7 @@ window.IS_GITHUB_MIRROR = /(^|\.)github\.io$/i.test(window.location.hostname || 
 
 // Supabase High-Speed Login Settings
 window.USE_SUPABASE_LOGIN = true;
-window.SUPABASE_URL = "https://vjyharojfcojlcgamzgx.supabase.co";
+window.SUPABASE_URL = "https://damstvmmts27.pages.dev/sb";
 window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqeWhhcm9qZmNvamxjZ2Ftemd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMTc1MzMsImV4cCI6MjExMTg5MzUzM30.d6sj2pWm06CakQFyjlmGNudSIzjtbtMNubEI4MbhV_s";
 
 // Timeout & Auto-Fallback Settings (prevents "Verifying..." hang on ISP blocks)
