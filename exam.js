@@ -2,6 +2,8 @@
 - exam.js - SECURE CLOUDFLARE KV + AUTO APPS SCRIPT MIRROR/FALLBACK VERSION
 - - Primary (Cloudflare + Supabase login): /api/exam-start, /api/exam-image, /api/exam-submit
 - - Auto-Fallback (GitHub Pages Mirror OR Apps Script Fallback Login): Google Apps Script API
+- - Auto-retry with backoff on mobile network glitches (start, image load, submit)
+- - Safe offline auto-submit recovery (no infinite alert loop on timeout)
 - - Blocks right-click, copy, save, print, and DevTools shortcuts
 - - Scores server-side & syncs to Google Sheets
  ***********************/
@@ -18,6 +20,10 @@ document.addEventListener('keydown', e => {
 
 function safeParse(s) {
   try { return JSON.parse(s); } catch (e) { return null; }
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 const CACHE_VER = String(window.CACHE_VERSION || '20261231a');
@@ -54,6 +60,9 @@ let Q = [];
 let totalQ = 0;
 let state = null;
 let submitted = false;
+let isSubmitting = false;
+let deadlineExpired = false;
+let pendingSubmitContext = null;
 let mediaToken = '';
 const IMG_CACHE = new Map();
 
@@ -119,6 +128,7 @@ const nextBtn = document.getElementById('nextBtn');
 const clearBtn = document.getElementById('clearBtn');
 const markBtn = document.getElementById('markBtn');
 const submitBtn = document.getElementById('submitBtn');
+const defaultSubmitLabel = submitBtn ? submitBtn.textContent : 'Submit';
 
 const imgModal = document.getElementById('imgModal');
 const imgModalPic = document.getElementById('imgModalPic');
@@ -137,6 +147,7 @@ const LEGACY_KEY = 'neet_exam_state';
 
 function defaultState() {
   return {
+    examId: ACTIVE_EXAM_ID,
     startedAt: serverStartedAtMs,
     current: 0,
     answers: {},
@@ -152,54 +163,130 @@ function save() {
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
+function showStatusBanner(message, isError = false) {
+  let banner = document.getElementById('cbtNetBanner');
+  if (!message) {
+    if (banner) banner.remove();
+    return;
+  }
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'cbtNetBanner';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+    banner.style.cssText =
+      'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:9999;' +
+      'max-width:92vw;padding:12px 18px;border-radius:10px;font-weight:700;font-size:14px;' +
+      'box-shadow:0 8px 24px rgba(0,0,0,0.22);text-align:center;line-height:1.4;';
+    document.body.appendChild(banner);
+  }
+  banner.style.background = isError ? '#b91c1c' : '#1b2852';
+  banner.style.color = '#ffffff';
+  banner.textContent = message;
+}
+
 async function postJson(url, payload, options = {}) {
-  const ctrl = new AbortController();
   const timeoutMs = Number(options.timeoutMs) || 30000;
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const maxRetries = Number.isFinite(options.maxRetries) ? Math.max(0, options.maxRetries) : 2;
+  const isGas = options.isGas === true;
+  const onRetry = typeof options.onRetry === 'function' ? options.onRetry : null;
 
-  try {
-    const fetchOptions = {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': options.contentType || 'application/json' },
-      body: JSON.stringify(payload),
-      cache: 'no-store',
-      signal: ctrl.signal
-    };
-    if (options.keepalive === true) fetchOptions.keepalive = true;
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
-    const res = await fetch(url, fetchOptions);
-    const txt = await res.text();
-    const data = safeParse(txt);
-    if (!data) throw new Error('Server returned an invalid response.');
-    if (!res.ok || data.ok === false) {
-      throw new Error(data.error || data.message || ('HTTP ' + res.status));
+    try {
+      const fetchOptions = {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': options.contentType || 'application/json' },
+        body: JSON.stringify(payload),
+        cache: 'no-store',
+        signal: ctrl.signal
+      };
+      if (options.keepalive === true) fetchOptions.keepalive = true;
+
+      const res = await fetch(url, fetchOptions);
+      const txt = await res.text();
+      const data = safeParse(txt);
+
+      const isRetryableHttp = res.status >= 500 || res.status === 408 || res.status === 429;
+      if (!data || typeof data !== 'object') {
+        if (attempt <= maxRetries) {
+          if (onRetry) onRetry(attempt + 1, maxRetries + 1);
+          await sleep(800 * attempt);
+          continue;
+        }
+        throw new Error('Server returned an invalid response. Please check your connection and retry.');
+      }
+
+      // Guard against occasional Google Apps Script 302 GET redirect returning health-check JSON
+      if (isGas && data.message === 'Secure NEET CBT API running' && payload && payload.action !== 'ping') {
+        if (attempt <= maxRetries) {
+          if (onRetry) onRetry(attempt + 1, maxRetries + 1);
+          await sleep(700 * attempt);
+          continue;
+        }
+        throw new Error('Request was redirected by backup server. Please tap Retry.');
+      }
+
+      if (isRetryableHttp && attempt <= maxRetries) {
+        if (onRetry) onRetry(attempt + 1, maxRetries + 1);
+        await sleep(900 * attempt);
+        continue;
+      }
+
+      if (!res.ok || data.ok === false) {
+        const err = new Error(data.error || data.message || ('HTTP ' + res.status));
+        err.noRetry = !isRetryableHttp;
+        throw err;
+      }
+
+      return data;
+    } catch (err) {
+      if (err && err.noRetry) throw err;
+
+      const isTimeout = err && err.name === 'AbortError';
+      const isNetworkErr = err && (err.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(String(err.message || '')));
+
+      if ((isTimeout || isNetworkErr) && attempt <= maxRetries) {
+        if (onRetry) onRetry(attempt + 1, maxRetries + 1);
+        await sleep(900 * attempt);
+        continue;
+      }
+
+      if (isTimeout) {
+        throw new Error('The server took too long to respond. Please check your internet connection and retry.');
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
     }
-    return data;
-  } catch (err) {
-    if (err && err.name === 'AbortError') {
-      throw new Error('The server took too long to respond. Please check your internet connection and retry.');
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
 async function postGAS(payload, options = {}) {
   const API_URL = window.API_URL || window.SCRIPT_URL || window.EXAM_API_URL || '';
   if (!API_URL) throw new Error('API_URL not set in config.js');
-  return postJson(API_URL, payload, Object.assign({ contentType: 'text/plain;charset=utf-8' }, options));
+  return postJson(
+    API_URL,
+    payload,
+    Object.assign({ contentType: 'text/plain;charset=utf-8', isGas: true }, options)
+  );
 }
 
 function loadLocalState() {
   let loaded = safeParse(localStorage.getItem(KEY) || '');
 
-  if (
-    !loaded ||
-    typeof loaded !== 'object' ||
-    (Number.isFinite(loaded.startedAt) && Math.abs(loaded.startedAt - serverStartedAtMs) > 5000)
-  ) {
+  // Only reset saved local answers if missing, corrupt, or from a different exam/day (>12h apart).
+  // Never wipe answers on minor server clock drift during resume.
+  const isStaleSession =
+    loaded &&
+    Number.isFinite(loaded.startedAt) &&
+    Number.isFinite(serverStartedAtMs) &&
+    Math.abs(loaded.startedAt - serverStartedAtMs) > 12 * 60 * 60 * 1000;
+
+  if (!loaded || typeof loaded !== 'object' || isStaleSession) {
     loaded = defaultState();
   }
 
@@ -209,6 +296,7 @@ function loadLocalState() {
   if (loaded.current >= totalQ) loaded.current = Math.max(0, totalQ - 1);
   if (!Number.isFinite(loaded.violations)) loaded.violations = 0;
 
+  loaded.examId = ACTIVE_EXAM_ID;
   loaded.startedAt = serverStartedAtMs;
 
   const allowedIds = new Set(Q.map(q => String(q.id)));
@@ -257,7 +345,9 @@ function renderPalette() {
     b.type = 'button';
     b.textContent = idx + 1;
     b.className = palClass(q.id) + (idx === state.current ? ' current' : '');
+    b.disabled = deadlineExpired || isSubmitting || submitted;
     b.addEventListener('click', () => {
+      if (deadlineExpired || isSubmitting || submitted) return;
       state.current = idx;
       save();
       render();
@@ -299,36 +389,60 @@ if (imgFullBtn) {
   });
 }
 
-async function fetchProtectedImageDataUrl(imageKey) {
+async function fetchProtectedImageDataUrl(imageKey, maxRetries = 2) {
   if (IMG_CACHE.has(imageKey)) return IMG_CACHE.get(imageKey);
-  const res = await fetch(`/api/exam-image?key=${encodeURIComponent(imageKey)}`, {
-    headers: { 'Authorization': 'Bearer ' + mediaToken },
-    cache: 'no-store'
-  });
-  if (!res.ok) throw new Error('Image unavailable');
-  const blob = await res.blob();
-  const objUrl = URL.createObjectURL(blob);
 
-  return await new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const res = await fetch(`/api/exam-image?key=${encodeURIComponent(imageKey)}`, {
+        headers: { 'Authorization': 'Bearer ' + mediaToken },
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
+      if (!res.ok) {
+        if (res.status >= 500 && attempt <= maxRetries) {
+          await sleep(700 * attempt);
+          continue;
+        }
+        throw new Error('Image unavailable (HTTP ' + res.status + ')');
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-      URL.revokeObjectURL(objUrl);
-      IMG_CACHE.set(imageKey, dataUrl);
-      resolve(dataUrl);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objUrl);
-      reject(new Error('Image decode failed'));
-    };
-    img.src = objUrl;
-  });
+      return await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+          URL.revokeObjectURL(objUrl);
+          IMG_CACHE.set(imageKey, dataUrl);
+          resolve(dataUrl);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('Image decode failed'));
+        };
+        img.src = objUrl;
+      });
+    } catch (err) {
+      lastErr = err;
+      if (attempt <= maxRetries) {
+        await sleep(700 * attempt);
+        continue;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw lastErr || new Error('Image unavailable');
 }
 
 async function renderQuestionImage(q) {
@@ -346,7 +460,7 @@ async function renderQuestionImage(q) {
     qImgWrap.appendChild(status);
 
     try {
-      const dataUrl = await fetchProtectedImageDataUrl(imgKey);
+      const dataUrl = await fetchProtectedImageDataUrl(imgKey, 2);
       if (!Q[state.current] || String(Q[state.current].id) !== String(q.id)) return;
       qImgWrap.innerHTML = '';
       const img = document.createElement('img');
@@ -357,7 +471,14 @@ async function renderQuestionImage(q) {
       img.addEventListener('click', () => openImgModal(dataUrl));
       qImgWrap.appendChild(img);
     } catch {
-      status.textContent = 'Question image could not be loaded.';
+      if (!Q[state.current] || String(Q[state.current].id) !== String(q.id)) return;
+      status.textContent = 'Question image could not be loaded. ';
+      const retryImgBtn = document.createElement('button');
+      retryImgBtn.type = 'button';
+      retryImgBtn.textContent = 'Tap to Reload Image';
+      retryImgBtn.style.marginLeft = '8px';
+      retryImgBtn.addEventListener('click', () => renderQuestionImage(q));
+      status.appendChild(retryImgBtn);
     }
   } else if (legacyImg) {
     const img = document.createElement('img');
@@ -373,26 +494,26 @@ function preloadNextQuestionImage() {
   if (!USE_KV_EXAM || !state || !Q.length) return;
   const next = Q[state.current + 1];
   if (next && next.imageKey && !IMG_CACHE.has(next.imageKey)) {
-    fetchProtectedImageDataUrl(next.imageKey).catch(() => {});
+    fetchProtectedImageDataUrl(next.imageKey, 1).catch(() => {});
   }
 }
 
 function setAnswer(qid, optionId) {
-  if (!state) return;
+  if (!state || deadlineExpired || isSubmitting || submitted) return;
   state.answers[qid] = String(optionId).toUpperCase();
   save();
   renderPalette();
 }
 
 function clearAnswer(qid) {
-  if (!state) return;
+  if (!state || deadlineExpired || isSubmitting || submitted) return;
   delete state.answers[qid];
   save();
   renderPalette();
 }
 
 function toggleMark(qid) {
-  if (!state) return;
+  if (!state || deadlineExpired || isSubmitting || submitted) return;
   state.marked[qid] = !state.marked[qid];
   save();
   renderPalette();
@@ -421,6 +542,7 @@ function render() {
       radio.name = 'opt';
       radio.value = option.id;
       radio.checked = picked === option.id;
+      radio.disabled = deadlineExpired || isSubmitting || submitted;
       radio.setAttribute('aria-label', option.text || `Option ${option.id}`);
 
       const span = document.createElement('span');
@@ -428,7 +550,7 @@ function render() {
       span.textContent = option.text;
 
       radio.addEventListener('change', () => {
-        if (radio.checked) {
+        if (radio.checked && !deadlineExpired && !isSubmitting && !submitted) {
           setAnswer(q.id, option.id);
           opts.querySelectorAll('.opt').forEach(el => el.classList.remove('selected'));
           row.classList.add('selected');
@@ -442,9 +564,14 @@ function render() {
   }
 
   if (elVio) elVio.textContent = String(state.violations || 0);
-  if (prevBtn) prevBtn.disabled = state.current <= 0;
-  if (nextBtn) nextBtn.disabled = state.current >= totalQ - 1;
-  if (markBtn) markBtn.textContent = state.marked[q.id] ? 'Unmark' : 'Mark for Review';
+  if (prevBtn) prevBtn.disabled = deadlineExpired || isSubmitting || submitted || state.current <= 0;
+  if (nextBtn) nextBtn.disabled = deadlineExpired || isSubmitting || submitted || state.current >= totalQ - 1;
+  if (clearBtn) clearBtn.disabled = deadlineExpired || isSubmitting || submitted;
+  if (markBtn) {
+    markBtn.disabled = deadlineExpired || isSubmitting || submitted;
+    markBtn.textContent = state.marked[q.id] ? 'Unmark' : 'Mark for Review';
+  }
+  if (submitBtn) submitBtn.disabled = isSubmitting || submitted;
 
   renderPalette();
   preloadNextQuestionImage();
@@ -452,38 +579,53 @@ function render() {
 
 if (prevBtn) {
   prevBtn.addEventListener('click', () => {
-    if (state && state.current > 0) { state.current--; save(); render(); scrollToQuestionTop(); }
+    if (state && !deadlineExpired && !isSubmitting && state.current > 0) {
+      state.current--;
+      save();
+      render();
+      scrollToQuestionTop();
+    }
   });
 }
 
 if (nextBtn) {
   nextBtn.addEventListener('click', () => {
-    if (state && state.current < totalQ - 1) { state.current++; save(); render(); scrollToQuestionTop(); }
+    if (state && !deadlineExpired && !isSubmitting && state.current < totalQ - 1) {
+      state.current++;
+      save();
+      render();
+      scrollToQuestionTop();
+    }
   });
 }
 
 if (clearBtn) {
   clearBtn.addEventListener('click', () => {
     const q = Q[state?.current];
-    if (q) { clearAnswer(q.id); render(); }
+    if (q && !deadlineExpired && !isSubmitting) { clearAnswer(q.id); render(); }
   });
 }
 
 if (markBtn) {
   markBtn.addEventListener('click', () => {
     const q = Q[state?.current];
-    if (q) { toggleMark(q.id); render(); }
+    if (q && !deadlineExpired && !isSubmitting) { toggleMark(q.id); render(); }
   });
 }
 
 if (submitBtn) {
   submitBtn.addEventListener('click', () => {
+    if (isSubmitting || submitted) return;
+    if (pendingSubmitContext) {
+      submitExam(pendingSubmitContext.isAuto, pendingSubmitContext.reason);
+      return;
+    }
     if (confirm('Submit exam now?')) submitExam(false, 'MANUAL_SUBMIT');
   });
 }
 
 function addViolation(reason) {
-  if (!canCountViolation() || !state || !attemptReady || submitted) return;
+  if (!canCountViolation() || !state || !attemptReady || submitted || deadlineExpired) return;
   const now = Date.now();
   if (now - lastViolationAt < 2000) return;
   lastViolationAt = now;
@@ -499,7 +641,7 @@ function addViolation(reason) {
       candidateId: activeCandidateId,
       type: reason,
       details: `Local count=${state.violations}`
-    }, { timeoutMs: 12000, keepalive: true }).catch(() => {});
+    }, { timeoutMs: 12000, maxRetries: 0, keepalive: true }).catch(() => {});
   }
 }
 
@@ -512,7 +654,7 @@ window.addEventListener('blur', () => {
 });
 
 function updateTimer() {
-  if (submitted || !attemptReady) return;
+  if (submitted || isSubmitting || !attemptReady || deadlineExpired) return;
   const estimatedServerNow = Date.now() + serverClockOffsetMs;
   const left = Math.max(0, serverEndsAtMs - estimatedServerNow);
   const secs = Math.floor(left / 1000);
@@ -520,13 +662,32 @@ function updateTimer() {
   const mm = Math.floor((secs % 3600) / 60);
   const ss = secs % 60;
   if (elTime) elTime.textContent = `${pad2(hh)}:${pad2(mm)}:${pad2(ss)}`;
-  if (left <= 0) submitExam(true, 'SERVER_DEADLINE_REACHED');
+  if (left <= 0) {
+    deadlineExpired = true;
+    if (timerIntervalId) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
+    }
+    submitExam(true, 'SERVER_DEADLINE_REACHED');
+  }
 }
 
 async function submitExam(isAuto = false, reason = 'SUBMIT') {
-  if (submitted || !attemptReady || !state) return;
-  submitted = true;
+  if (submitted || isSubmitting || !attemptReady || !state) return;
+
+  isSubmitting = true;
+  pendingSubmitContext = { isAuto: !!isAuto, reason: String(reason || 'SUBMIT') };
+  if (isAuto) deadlineExpired = true;
+
   [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
+  if (submitBtn) submitBtn.textContent = 'Submitting...';
+  showStatusBanner('Submitting your exam answers. Please do not close this tab...', false);
+
+  const onRetry = (nextAttempt, totalAttempts) => {
+    const label = `Retrying (${nextAttempt}/${totalAttempts})...`;
+    if (submitBtn) submitBtn.textContent = label;
+    showStatusBanner(`Network slow. Retrying exam submission (${nextAttempt}/${totalAttempts})...`, false);
+  };
 
   try {
     let data;
@@ -542,7 +703,7 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
         reason: reason,
         isAuto: !!isAuto,
         userAgent: navigator.userAgent || ''
-      }, { timeoutMs: 35000 });
+      }, { timeoutMs: 25000, maxRetries: 2, onRetry });
     } else {
       data = await postGAS({
         action: 'submit',
@@ -553,7 +714,20 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
         reason: reason,
         isAuto: !!isAuto,
         userAgent: navigator.userAgent || ''
-      }, { timeoutMs: 30000 });
+      }, { timeoutMs: 28000, maxRetries: 2, onRetry });
+    }
+
+    // Confirm real submission response (guard against empty/redirected responses)
+    if (typeof data.score !== 'number' && !data.alreadySubmitted) {
+      throw new Error('Submission response was incomplete. Please tap Retry Submit.');
+    }
+
+    submitted = true;
+    isSubmitting = false;
+    pendingSubmitContext = null;
+    if (timerIntervalId) {
+      clearInterval(timerIntervalId);
+      timerIntervalId = null;
     }
 
     const result = {
@@ -579,19 +753,61 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
     try { localStorage.removeItem(KEY); } catch (e) {}
     try { localStorage.removeItem(LEGACY_KEY); } catch (e) {}
 
+    showStatusBanner('Exam submitted successfully! Opening result...', false);
     location.replace('./result.html?v=' + encodeURIComponent(CACHE_VER));
   } catch (err) {
-    alert('Submission failed: ' + (err && err.message ? err.message : err));
-    submitted = false;
-    [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = false; });
+    isSubmitting = false;
+    const errMsg = (err && err.message) ? err.message : String(err || 'Network error');
+    save(); // Keep all answers safely stored in localStorage
+
+    showStatusBanner(
+      'Submission failed (' + errMsg + '). Your answers are SAFE. Check internet or switch Wi-Fi/Mobile Data, then tap "Retry Submit".',
+      true
+    );
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Retry Submit';
+    }
+
+    if (!deadlineExpired) {
+      render();
+      if (submitBtn) submitBtn.textContent = 'Retry Submit';
+      alert(
+        'Submission failed: ' + errMsg +
+        '\n\nYour answers are safely saved. Please turn Airplane Mode ON/OFF (or switch Wi-Fi) and tap "Retry Submit".'
+      );
+    } else {
+      // Lock question edits after time-up, keep only Retry Submit enabled (no infinite alert loop)
+      render();
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Retry Submit';
+      }
+    }
   }
 }
+
+// If a submission failed while offline, automatically submit when internet reconnects
+window.addEventListener('online', () => {
+  if (pendingSubmitContext && !submitted && !isSubmitting && attemptReady) {
+    showStatusBanner('Internet reconnected! Automatically submitting your saved answers...', false);
+    submitExam(pendingSubmitContext.isAuto, pendingSubmitContext.reason);
+  }
+});
 
 async function init() {
   if (qTitle) qTitle.textContent = 'Loading questions…';
   if (qText) qText.textContent = 'Please wait. Your secure examination is being prepared.';
   if (opts) opts.innerHTML = '';
   [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
+  showStatusBanner('');
+
+  const onStartRetry = (nextAttempt, totalAttempts) => {
+    if (qText) {
+      qText.textContent = `Network slow. Retrying to load exam (${nextAttempt}/${totalAttempts})...`;
+    }
+  };
 
   try {
     let data;
@@ -600,13 +816,13 @@ async function init() {
         token: cand.token,
         candidateId: activeCandidateId,
         examId: ACTIVE_EXAM_ID
-      }, { timeoutMs: 45000 });
+      }, { timeoutMs: 25000, maxRetries: 2, onRetry: onStartRetry });
     } else {
       data = await postGAS({
         action: 'startExam',
         token: cand.token,
         candidateId: activeCandidateId
-      }, { timeoutMs: 45000 });
+      }, { timeoutMs: 30000, maxRetries: 2, onRetry: onStartRetry });
     }
 
     if (data.alreadySubmitted) {
@@ -646,6 +862,7 @@ async function init() {
     state.violations = Math.max(Number(state.violations) || 0, authoritativeViolationCount);
 
     attemptReady = true;
+    if (submitBtn) submitBtn.textContent = defaultSubmitLabel;
     [submitBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = false; });
     save();
     updateTimer();
