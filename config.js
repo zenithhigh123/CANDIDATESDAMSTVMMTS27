@@ -159,4 +159,4 @@ window.loginWithFallback = async function(supabaseLoginFn, appsScriptPayload, on
   return Object.assign({}, fallbackResult, { authSource: "apps_script" });
 };
 
-window.CACHE_VERSION = "20261231a";
+window.CACHE_VERSION = "20270101a";
