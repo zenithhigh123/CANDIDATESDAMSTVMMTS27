@@ -17,7 +17,7 @@
       --dams-subbar-grad: linear-gradient(90deg, #161d42 0%, #331f59 55%, #691a55 100%);
       --dams-btn-grad: linear-gradient(95deg, #273770 0%, #6b2570 55%, #a1226a 100%);
       --dams-submit-grad: linear-gradient(95deg, #8b1e48 0%, #c02350 100%);
-      --dams-card-bg: rgba(255, 255, 255, 0.78);
+      --dams-card-bg: rgba(255, 255, 255, 0.94);
       --dams-border: rgba(88, 60, 128, 0.18);
       --dams-text: #1c2440;
       --dams-muted: #5d6480;
@@ -28,11 +28,20 @@
       font-family: "Times New Roman", Times, serif !important;
     }
 
-    body {
+    html, body {
+      width: 100%;
+      min-height: 100%;
       margin: 0;
+      padding: 0;
+    }
+
+    body {
       font-family: "Times New Roman", Times, serif !important;
-      background: var(--dams-bg) fixed;
+      background-color: #ebe5f4;
+      background-image: var(--dams-bg);
       color: var(--dams-text);
+      min-height: 100vh;
+      min-height: 100svh;
     }
 
     /* Branded DAMS Banner matching theme */
@@ -116,8 +125,6 @@
       border: 1px solid var(--dams-border);
       border-radius: 16px;
       padding: 18px 22px 22px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       box-shadow: 0 8px 26px rgba(45, 32, 78, .08);
     }
 
@@ -126,6 +133,10 @@
       margin-bottom: 10px;
       line-height: 1.5;
       color: var(--dams-muted);
+    }
+
+    .student-info b {
+      color: var(--dams-indigo);
     }
 
     .schedule-info {
@@ -145,7 +156,7 @@
     }
 
     .qtext {
-      background: rgba(255, 255, 255, .75);
+      background: #ffffff;
       border: 1px solid var(--dams-border);
       padding: 14px 16px;
       border-radius: 10px;
@@ -203,7 +214,7 @@
       padding: 11px 14px;
       margin-bottom: 9px;
       font-size: 14px;
-      background: rgba(255, 255, 255, .86);
+      background: #ffffff;
       color: var(--dams-text);
       cursor: pointer;
       display: flex;
@@ -218,6 +229,14 @@
         background .14s ease,
         border-color .14s ease,
         box-shadow .14s ease;
+    }
+
+    .opt input[type="radio"] {
+      accent-color: var(--dams-magenta);
+      flex-shrink: 0;
+      width: 16px;
+      height: 16px;
+      margin: 0;
     }
 
     .opt:hover {
@@ -337,10 +356,8 @@
 
     /* Right Question Palette */
     .palette {
-      background: rgba(255, 255, 255, .64);
+      background: rgba(255, 255, 255, 0.90);
       border-left: 1px solid var(--dams-border);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       padding: 22px 18px;
       min-height: calc(100vh - 86px);
       position: sticky;
@@ -377,7 +394,7 @@
       box-shadow: 0 3px 0 rgba(74, 38, 106, .18);
     }
 
-    #pal button:active {
+    #pal button:active:not(:disabled) {
       transform: translateY(2px) scale(0.94) !important;
       box-shadow: 0 1px 0 rgba(74, 38, 106, .22) !important;
     }
@@ -478,7 +495,7 @@
       position: fixed;
       inset: 0;
       background: rgba(15, 12, 34, 0.94);
-      z-index: 9999;
+      z-index: 10000;
     }
 
     .img-modal.show { display: block; }
@@ -602,7 +619,7 @@
   <!-- DAMS Branded Top Banner -->
   <div class="brand-banner">
     <div class="brand-logo-wrap">
-      <img src="IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
+      <img src="./IMG_4060.jpeg" alt="DAMS Trivandrum Logo" onerror="this.parentElement.style.display='none'">
     </div>
     <div>
       <div class="brand-text-title">DAMS TRIVANDRUM</div>
@@ -625,7 +642,7 @@
     </div>
 
     <div>
-      Time Left: <b id="timeLeft">60:00</b>
+      Time Left: <b id="timeLeft">--:--:--</b>
       &nbsp; | &nbsp;
       Violations: <b id="vio">0</b>
     </div>
@@ -692,20 +709,29 @@
   </div>
 
   <!-- Load configuration first, then the single exam controller -->
-  <script src="config.js?v=20261110a"></script>
-  <script src="exam.js?v=20261124b"></script>
+  <script src="./config.js?v=20270101a"></script>
+  <script src="./exam.js?v=20270101a"></script>
 
-  <!-- Display logged-in Candidate ID -->
+  <!-- Display logged-in Candidate details -->
   <script>
     (function () {
+      function esc(t) {
+        return String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+      }
       try {
-        const candidate = JSON.parse(
-          sessionStorage.getItem("neet_candidate") || "{}"
-        );
-        const candidateId = candidate.candidateId || candidate.id || "";
+        const candidate = JSON.parse(sessionStorage.getItem("neet_candidate") || "{}");
+        const candidateId = String(candidate.candidateId || candidate.id || "").trim();
         const display = document.getElementById("candidateIdDisplay");
         if (display) {
           display.textContent = candidateId || "Not available";
+        }
+        const infoEl = document.getElementById("studentInfo");
+        if (infoEl && candidateId) {
+          infoEl.innerHTML =
+            "<b>Name:</b> " + esc(candidate.name || "") +
+            " | <b>ID:</b> " + esc(candidateId) +
+            " | <b>Email:</b> " + esc(candidate.email || "");
         }
       } catch (error) {
         const display = document.getElementById("candidateIdDisplay");
