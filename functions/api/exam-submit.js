@@ -37,7 +37,7 @@ export async function onRequestPost({ request, env }) {
     const nowMs = Date.now();
     const startedMs = Date.parse(attempt.startedAtISO);
     const endsMs = Date.parse(attempt.endsAtISO);
-    const graceMs = 180000; // 3-minute network grace window
+    const graceMs = 900000; // 15-minute network grace window
 
     if (Number.isFinite(endsMs) && nowMs > endsMs + graceMs) {
       return jsonResponse({ ok: false, error: "Submission window expired. Contact the administrator." }, 403);
