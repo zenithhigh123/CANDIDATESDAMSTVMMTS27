@@ -149,10 +149,10 @@ export async function onRequestPost({ request, env }) {
       .filter(Boolean);
 
     const endsAtMs = Date.parse(attempt.endsAtISO);
-    const mediaToken = await signMediaToken(
-      { cid: candidateId, examId, exp: endsAtMs + 180000 },
-      env.EXAM_SECRET
-    );
+const mediaToken = await signMediaToken(
+  { cid: candidateId, examId, exp: endsAtMs + 1200000 },
+  env.EXAM_SECRET
+);
 
     return jsonResponse({
       ok: true,
