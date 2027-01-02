@@ -2,8 +2,9 @@
 - exam.js - SECURE CLOUDFLARE KV + AUTO APPS SCRIPT MIRROR/FALLBACK VERSION
 - - Primary (Cloudflare + Supabase login): /api/exam-start, /api/exam-image, /api/exam-submit
 - - Auto-Fallback (GitHub Pages Mirror OR Apps Script Fallback Login): Google Apps Script API
-- - Auto-retry with backoff on mobile network glitches (start, image load, submit)
-- - Safe offline auto-submit recovery (no infinite alert loop on timeout)
+- - Auto-retry with jittered backoff on mobile glitches & Apps Script lock contention
+- - Safe offline auto-submit recovery (online + iOS Safari return-to-tab + clickable banner Retry)
+- - Immediate option lock at 00:00:00 with full 15-minute grace-window retry support
 - - Blocks right-click, copy, save, print, and DevTools shortcuts
 - - Scores server-side & syncs to Google Sheets
  ***********************/
@@ -26,7 +27,7 @@ function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-const CACHE_VER = String(window.CACHE_VERSION || '20261231a');
+const CACHE_VER = String(window.CACHE_VERSION || '20270101a');
 const cand = safeParse(sessionStorage.getItem('neet_candidate') || '');
 const activeCandidateId = String(cand?.candidateId || cand?.id || '').trim();
 
@@ -163,7 +164,7 @@ function save() {
 
 function pad2(n) { return String(n).padStart(2, '0'); }
 
-function showStatusBanner(message, isError = false) {
+function showStatusBanner(message, isError = false, onRetryClick = null) {
   let banner = document.getElementById('cbtNetBanner');
   if (!message) {
     if (banner) banner.remove();
@@ -177,12 +178,34 @@ function showStatusBanner(message, isError = false) {
     banner.style.cssText =
       'position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:9999;' +
       'max-width:92vw;padding:12px 18px;border-radius:10px;font-weight:700;font-size:14px;' +
-      'box-shadow:0 8px 24px rgba(0,0,0,0.22);text-align:center;line-height:1.4;';
+      'box-shadow:0 8px 24px rgba(0,0,0,0.28);text-align:center;line-height:1.45;';
     document.body.appendChild(banner);
   }
   banner.style.background = isError ? '#b91c1c' : '#1b2852';
   banner.style.color = '#ffffff';
-  banner.textContent = message;
+  banner.innerHTML = '';
+
+  const textSpan = document.createElement('div');
+  textSpan.textContent = message;
+  banner.appendChild(textSpan);
+
+  if (typeof onRetryClick === 'function') {
+    const retryBtn = document.createElement('button');
+    retryBtn.type = 'button';
+    retryBtn.textContent = 'Retry Submit Now';
+    retryBtn.style.cssText =
+      'margin-top:8px;padding:8px 16px;border:none;border-radius:8px;background:#ffffff;' +
+      'color:#b91c1c;font-weight:800;font-size:14px;cursor:pointer;';
+    retryBtn.addEventListener('click', onRetryClick);
+    banner.appendChild(retryBtn);
+  }
+}
+
+function isRetryableGasPayload(data) {
+  if (!data || typeof data !== 'object') return false;
+  if (String(data.code || '').toUpperCase() === 'SERVER_BUSY') return true;
+  const msg = String(data.error || data.message || '');
+  return /lock|busy|simultaneous|timed out|timeout|service invoked too many times|try again/i.test(msg);
 }
 
 async function postJson(url, payload, options = {}) {
@@ -194,6 +217,7 @@ async function postJson(url, payload, options = {}) {
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const jitterMs = Math.floor(Math.random() * 700);
 
     try {
       const fetchOptions = {
@@ -214,7 +238,7 @@ async function postJson(url, payload, options = {}) {
       if (!data || typeof data !== 'object') {
         if (attempt <= maxRetries) {
           if (onRetry) onRetry(attempt + 1, maxRetries + 1);
-          await sleep(800 * attempt);
+          await sleep(800 * attempt + jitterMs);
           continue;
         }
         throw new Error('Server returned an invalid response. Please check your connection and retry.');
@@ -224,21 +248,28 @@ async function postJson(url, payload, options = {}) {
       if (isGas && data.message === 'Secure NEET CBT API running' && payload && payload.action !== 'ping') {
         if (attempt <= maxRetries) {
           if (onRetry) onRetry(attempt + 1, maxRetries + 1);
-          await sleep(700 * attempt);
+          await sleep(700 * attempt + jitterMs);
           continue;
         }
         throw new Error('Request was redirected by backup server. Please tap Retry.');
       }
 
+      // Retry transient Apps Script lock contention / busy responses even when HTTP status is 200
+      if (isGas && data.ok === false && isRetryableGasPayload(data) && attempt <= maxRetries) {
+        if (onRetry) onRetry(attempt + 1, maxRetries + 1);
+        await sleep(1000 * attempt + jitterMs);
+        continue;
+      }
+
       if (isRetryableHttp && attempt <= maxRetries) {
         if (onRetry) onRetry(attempt + 1, maxRetries + 1);
-        await sleep(900 * attempt);
+        await sleep(900 * attempt + jitterMs);
         continue;
       }
 
       if (!res.ok || data.ok === false) {
         const err = new Error(data.error || data.message || ('HTTP ' + res.status));
-        err.noRetry = !isRetryableHttp;
+        err.noRetry = !isRetryableHttp && !(isGas && isRetryableGasPayload(data));
         throw err;
       }
 
@@ -251,7 +282,7 @@ async function postJson(url, payload, options = {}) {
 
       if ((isTimeout || isNetworkErr) && attempt <= maxRetries) {
         if (onRetry) onRetry(attempt + 1, maxRetries + 1);
-        await sleep(900 * attempt);
+        await sleep(900 * attempt + jitterMs);
         continue;
       }
 
@@ -620,6 +651,7 @@ if (submitBtn) {
       submitExam(pendingSubmitContext.isAuto, pendingSubmitContext.reason);
       return;
     }
+    suppressViolations(3000);
     if (confirm('Submit exam now?')) submitExam(false, 'MANUAL_SUBMIT');
   });
 }
@@ -645,8 +677,21 @@ function addViolation(reason) {
   }
 }
 
+function triggerPendingAutoRetry(statusText) {
+  if (pendingSubmitContext && !submitted && !isSubmitting && attemptReady && navigator.onLine !== false) {
+    showStatusBanner(statusText || 'Internet reconnected! Automatically submitting your saved answers...', false);
+    submitExam(pendingSubmitContext.isAuto, pendingSubmitContext.reason);
+  }
+}
+
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') addViolation('TAB_SWITCH');
+  if (document.visibilityState === 'hidden') {
+    addViolation('TAB_SWITCH');
+  } else if (document.visibilityState === 'visible') {
+    // Immediately refresh timer on wake-up and retry any pending offline submission (catches missed iOS online events)
+    updateTimer();
+    triggerPendingAutoRetry('Connection detected! Automatically retrying your saved exam submission...');
+  }
 });
 
 window.addEventListener('blur', () => {
@@ -677,7 +722,10 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
 
   isSubmitting = true;
   pendingSubmitContext = { isAuto: !!isAuto, reason: String(reason || 'SUBMIT') };
-  if (isAuto) deadlineExpired = true;
+  if (isAuto) {
+    deadlineExpired = true;
+    render(); // Visually lock all options immediately at 00:00:00
+  }
 
   [submitBtn, prevBtn, nextBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = true; });
   if (submitBtn) submitBtn.textContent = 'Submitting...';
@@ -703,7 +751,7 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
         reason: reason,
         isAuto: !!isAuto,
         userAgent: navigator.userAgent || ''
-      }, { timeoutMs: 25000, maxRetries: 2, onRetry });
+      }, { timeoutMs: 25000, maxRetries: 3, onRetry });
     } else {
       data = await postGAS({
         action: 'submit',
@@ -714,7 +762,7 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
         reason: reason,
         isAuto: !!isAuto,
         userAgent: navigator.userAgent || ''
-      }, { timeoutMs: 28000, maxRetries: 2, onRetry });
+      }, { timeoutMs: 28000, maxRetries: 3, onRetry });
     }
 
     // Confirm real submission response (guard against empty/redirected responses)
@@ -760,40 +808,37 @@ async function submitExam(isAuto = false, reason = 'SUBMIT') {
     const errMsg = (err && err.message) ? err.message : String(err || 'Network error');
     save(); // Keep all answers safely stored in localStorage
 
+    const retryHandler = () => {
+      if (pendingSubmitContext && !submitted && !isSubmitting) {
+        submitExam(pendingSubmitContext.isAuto, pendingSubmitContext.reason);
+      }
+    };
+
     showStatusBanner(
-      'Submission failed (' + errMsg + '). Your answers are SAFE. Check internet or switch Wi-Fi/Mobile Data, then tap "Retry Submit".',
-      true
+      'Submission failed (' + errMsg + '). Your answers are SAFE. Check internet or switch Wi-Fi/Mobile Data, then tap Retry.',
+      true,
+      retryHandler
     );
 
+    render();
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = 'Retry Submit';
     }
 
     if (!deadlineExpired) {
-      render();
-      if (submitBtn) submitBtn.textContent = 'Retry Submit';
+      suppressViolations(3000);
       alert(
         'Submission failed: ' + errMsg +
         '\n\nYour answers are safely saved. Please turn Airplane Mode ON/OFF (or switch Wi-Fi) and tap "Retry Submit".'
       );
-    } else {
-      // Lock question edits after time-up, keep only Retry Submit enabled (no infinite alert loop)
-      render();
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Retry Submit';
-      }
     }
   }
 }
 
 // If a submission failed while offline, automatically submit when internet reconnects
 window.addEventListener('online', () => {
-  if (pendingSubmitContext && !submitted && !isSubmitting && attemptReady) {
-    showStatusBanner('Internet reconnected! Automatically submitting your saved answers...', false);
-    submitExam(pendingSubmitContext.isAuto, pendingSubmitContext.reason);
-  }
+  triggerPendingAutoRetry('Internet reconnected! Automatically submitting your saved answers...');
 });
 
 async function init() {
@@ -865,11 +910,15 @@ async function init() {
     if (submitBtn) submitBtn.textContent = defaultSubmitLabel;
     [submitBtn, clearBtn, markBtn].forEach(b => { if (b) b.disabled = false; });
     save();
+
+    // Render UI first so any immediate grace-period auto-submit sees a painted screen
+    render();
     updateTimer();
 
     if (timerIntervalId) clearInterval(timerIntervalId);
-    timerIntervalId = setInterval(updateTimer, 1000);
-    render();
+    if (!deadlineExpired && !submitted) {
+      timerIntervalId = setInterval(updateTimer, 1000);
+    }
   } catch (err) {
     console.error('Exam initialization failed:', err);
     const errMsg = String(err && err.message ? err.message : err);
