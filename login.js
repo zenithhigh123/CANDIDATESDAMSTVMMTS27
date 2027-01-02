@@ -1,16 +1,16 @@
 /************************************************************
 - login.js - ZENITH NEET CBT
 - - Primary: Supabase High-Speed Login (8s AbortController timeout)
-- - Auto-Fallback: Google Apps Script on timeout / ISP block / 5xx
+- - Auto-Fallback: Google Apps Script on timeout / ISP block / 408 / 429 / 5xx
 - - GitHub Pages Mirror: Direct Apps Script login + separate mirrorDeviceId origin
-- - Safe IndexedDB timeout + clear Retry Login state
+- - Safe IndexedDB timeout + automatic SERVER_BUSY retry + clear Retry Login state
  ************************************************************/
 'use strict';
 
 const msgEl = document.getElementById('msg');
 const loginBtn = document.getElementById('loginBtn') || document.querySelector('.form > button');
 const DEVICE_ID_KEY = 'zenith_cbt_device_id';
-const CACHE_VER = String(window.CACHE_VERSION || '20261231a');
+const CACHE_VER = String(window.CACHE_VERSION || '20270101a');
 
 const SUPABASE_TIMEOUT_MS = Number(window.SUPABASE_LOGIN_TIMEOUT_MS) || 8000;
 const GAS_TIMEOUT_MS = Number(window.APPS_SCRIPT_TIMEOUT_MS) || 18000;
@@ -76,12 +76,16 @@ async function readExamIdbDeviceId() {
     return await withPromiseTimeout(
       (async () => {
         const db = await openExamDeviceIdb();
-        return await new Promise(res => {
-          const tx = db.transaction('meta', 'readonly');
-          const r = tx.objectStore('meta').get('did');
-          r.onsuccess = () => res(r.result || null);
-          r.onerror = () => res(null);
-        });
+        try {
+          return await new Promise(res => {
+            const tx = db.transaction('meta', 'readonly');
+            const r = tx.objectStore('meta').get('did');
+            r.onsuccess = () => res(r.result || null);
+            r.onerror = () => res(null);
+          });
+        } finally {
+          try { db.close(); } catch (e) {}
+        }
       })(),
       1500,
       null
@@ -96,13 +100,17 @@ async function saveExamIdbDeviceId(val) {
     await withPromiseTimeout(
       (async () => {
         const db = await openExamDeviceIdb();
-        await new Promise(res => {
-          const tx = db.transaction('meta', 'readwrite');
-          tx.objectStore('meta').put(val, 'did');
-          tx.oncomplete = () => res(true);
-          tx.onerror = () => res(false);
-          tx.onabort = () => res(false);
-        });
+        try {
+          await new Promise(res => {
+            const tx = db.transaction('meta', 'readwrite');
+            tx.objectStore('meta').put(val, 'did');
+            tx.oncomplete = () => res(true);
+            tx.onerror = () => res(false);
+            tx.onabort = () => res(false);
+          });
+        } finally {
+          try { db.close(); } catch (e) {}
+        }
       })(),
       1500,
       false
@@ -227,14 +235,20 @@ async function loginViaSupabase(payload, timeoutMs = SUPABASE_TIMEOUT_MS) {
     const raw = await response.text();
     const data = safeParse(raw);
 
-    // Non-JSON (e.g. ISP block HTML page) or 5xx error -> trigger fallback
-    if (!data || typeof data !== 'object' || response.status >= 500) {
+    // Non-JSON (e.g. ISP block HTML page), timeout/rate-limit, or 5xx error -> trigger fallback
+    if (
+      !data ||
+      typeof data !== 'object' ||
+      response.status === 408 ||
+      response.status === 429 ||
+      response.status >= 500
+    ) {
       const srvErr = new Error('Primary login server unavailable (HTTP ' + response.status + ').');
       srvErr.shouldFallback = true;
       throw srvErr;
     }
 
-    // Valid business-logic response (success OR wrong password/device lock/already attempted)
+    // Valid business-logic response (success OR wrong password / already attempted)
     return { response, data, authSource: 'supabase' };
   } catch (err) {
     if (err && err.shouldFallback) throw err;
@@ -288,6 +302,13 @@ async function loginViaAppsScript(payload, timeoutMs = GAS_TIMEOUT_MS, maxRetrie
           continue;
         }
         throw new Error('Login request was redirected as GET. Please verify API_URL in config.js.');
+      }
+
+      // Auto-retry once if Apps Script ScriptLock is briefly busy during mass fallback logins
+      if (data.code === 'SERVER_BUSY' && attempt <= maxRetries) {
+        setMsg('Backup server busy. Retrying automatically...', true);
+        await new Promise(r => setTimeout(r, 1500));
+        continue;
       }
 
       if (response.status >= 500 && attempt <= maxRetries) {
@@ -356,8 +377,6 @@ async function login() {
     return;
   }
 
-  clearStaleSubmittedFlags(candidateId);
-
   isLoggingIn = true;
   if (loginBtn) {
     loginBtn.disabled = true;
@@ -391,6 +410,7 @@ async function login() {
       throw new Error('Candidate ID returned by server does not match the entered ID.');
     }
 
+    // Clear stale flags only after login is verified so pending offline submissions are never lost on failed login
     clearStaleSubmittedFlags(verifiedCandidateId);
 
     const candidateSession = {
@@ -408,7 +428,6 @@ async function login() {
 
     setMsg('Login successful. Opening instructions...', true);
     location.replace('./instructions.html?v=' + encodeURIComponent(CACHE_VER));
-
   } catch (error) {
     try { sessionStorage.removeItem('neet_candidate'); } catch (e) {}
     setMsg(error && error.message ? error.message : 'Login failed. Please tap Retry Login.');
